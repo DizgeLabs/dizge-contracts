@@ -4,8 +4,8 @@ The shapes dizge services exchange: HTTP bodies, operations, events and error co
 YAML, the wire is JSON.
 
 **Status:** there is no contract yet, they are added one by one. The generator checks the contracts
-and writes their JSON Schemas. It generates no types yet. [docs/hard-cases.md](docs/hard-cases.md)
-lists what the tool has to get right.
+and generates their JSON Schemas and Rust types. TypeScript comes next.
+[docs/hard-cases.md](docs/hard-cases.md) lists what the tool has to get right.
 
 ## Layout
 
@@ -128,13 +128,26 @@ patterns, limits and the rules between fields. The files are generated, so chang
 Each type is under `$defs`. A type of another contract stays in the file of that contract, as in
 `text-search.json#/$defs/SearchRequest`, so give a validator every file.
 
+## Rust
+
+`crates/contracts` has a module for each contract, such as `dizge_contracts::images`. The modules
+are generated too. A new contract also needs its `pub mod` in `lib.rs`.
+
+- The types refuse an unknown field, an unknown value and an absent field that is required. They do
+  not check patterns, limits and the rules between fields.
+- `uuid` and `timestamp` are a `String`, so no digit of a timestamp is lost.
+- `note?: string` is an `Option`. `note?: string | null` is an `Option<Option<String>>`: `None` is
+  absent, `Some(None)` is null.
+- An `enum` written in a field is named after both, such as `ImageDtoFormat`.
+- A word that Rust keeps for itself ends with `_`: `type` is `type_`.
+
 ## Development
 
 ```bash
-cargo run -- contracts           # check the contracts and list what they hold
-cargo run -- contracts schemas   # check them and write their JSON Schemas
-task check                       # before a push
-task test                        # every test
+cargo run -- contracts     # check the contracts and list what they hold
+cargo run -- contracts .   # check them and generate every file again
+task check                 # before a push
+task test                  # every test
 ```
 
 The generator is in `crates/generator`.

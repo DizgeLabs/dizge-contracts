@@ -196,6 +196,7 @@ dependencies = [
 name = "dizge-contracts-generator"
 version = "0.1.0"
 dependencies = [
+ "heck",
  "indexmap",
  "jsonschema",
  "regex",

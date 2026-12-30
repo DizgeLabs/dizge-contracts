@@ -5,5 +5,6 @@ mod contract;
 mod definition;
 mod operation;
 mod rules;
+mod rust;
 mod schema;
 mod type_ref;

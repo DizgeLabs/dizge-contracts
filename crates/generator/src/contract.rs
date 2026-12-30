@@ -32,6 +32,15 @@ pub struct Contract {
     pub errors: Errors,
 }
 
+impl Contract {
+    /// The contract that `use` takes the type `name` from.
+    pub(crate) fn owner_of(&self, name: &str) -> Option<&str> {
+        let mut uses = self.uses.iter();
+        let (owner, _) = uses.find(|(_, names)| names.iter().any(|used| used == name))?;
+        Some(owner)
+    }
+}
+
 /// The events of one contract, by the `type` of the event.
 pub type Events = IndexMap<String, Event>;
 

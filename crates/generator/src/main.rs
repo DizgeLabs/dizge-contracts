@@ -1,4 +1,4 @@
-//! Checks the contracts in a folder, then lists them or writes their JSON Schemas.
+//! Checks the contracts in a folder, then lists them or generates code from them.
 
 use std::error::Error;
 use std::io::{self, Write};
@@ -20,7 +20,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// Lists the contracts, or writes their JSON Schemas to a second folder.
+/// Lists the contracts, or generates code into the repository that a second folder names.
 fn run() -> Result<(), Box<dyn Error>> {
     let mut folders = env::args().skip(1);
     let folder = folders
@@ -32,19 +32,26 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err(problems.join("\n").into());
     }
     match folders.next() {
-        Some(folder) => write_schemas(Path::new(&folder), &contracts)?,
+        Some(root) => generate(Path::new(&root), &contracts)?,
         None => list(&contracts)?,
     }
     Ok(())
 }
 
-fn write_schemas(folder: &Path, contracts: &Contracts) -> Result<(), String> {
+fn generate(root: &Path, contracts: &Contracts) -> Result<(), String> {
     for contract in contracts.values() {
-        let path = folder.join(format!("{}.json", contract.name));
-        let schema = format!("{:#}\n", contract.json_schema());
-        fs::write(&path, schema).map_err(|error| format!("error: {}: {error}", path.display()))?;
+        let path = root.join(format!("schemas/{}.json", contract.name));
+        write_file(&path, &format!("{:#}\n", contract.json_schema()))?;
+
+        let module = contract.rust_module();
+        let path = root.join(format!("crates/contracts/src/{module}.rs"));
+        write_file(&path, &contract.rust_types())?;
     }
     Ok(())
+}
+
+fn write_file(path: &Path, text: &str) -> Result<(), String> {
+    fs::write(path, text).map_err(|error| format!("error: {}: {error}", path.display()))
 }
 
 fn list(contracts: &Contracts) -> io::Result<()> {

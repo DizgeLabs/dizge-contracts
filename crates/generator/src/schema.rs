@@ -86,9 +86,8 @@ impl Contract {
 
     /// A type of another contract is in the file of that contract.
     fn place_of(&self, name: &str) -> String {
-        let mut uses = self.uses.iter();
-        let owner = uses.find(|(_, names)| names.iter().any(|used| used == name));
-        let file = owner.map_or(String::new(), |(owner, _)| format!("{owner}.json"));
+        let owner = self.owner_of(name);
+        let file = owner.map_or(String::new(), |owner| format!("{owner}.json"));
         format!("{file}#/$defs/{name}")
     }
 

@@ -78,8 +78,6 @@ pub fn find<'a>(
     if let Some(definition) = contract.types.get(name) {
         return Some((contract, definition));
     }
-    let mut uses = contract.uses.iter();
-    let (owner, _) = uses.find(|(_, names)| names.iter().any(|used| used == name))?;
-    let owner = contracts.get(owner)?;
+    let owner = contracts.get(contract.owner_of(name)?)?;
     Some((owner, owner.types.get(name)?))
 }

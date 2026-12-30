@@ -1,5 +1,7 @@
 [workspace]
 members = ["crates/*"]
+# `cargo run` works even when the generated code does not compile.
+default-members = ["crates/generator"]
 resolver = "3"
 
 [workspace.package]

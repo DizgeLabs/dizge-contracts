@@ -6,6 +6,7 @@ mod contract;
 mod definition;
 mod folder;
 mod operation;
+mod rust;
 mod schema;
 mod type_ref;
 mod yaml;
