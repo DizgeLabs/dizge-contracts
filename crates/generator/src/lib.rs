@@ -1,5 +1,6 @@
 //! Reads the contracts of dizge.
 
+mod base;
 mod check;
 mod contract;
 mod definition;

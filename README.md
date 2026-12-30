@@ -4,8 +4,8 @@ The shapes dizge services exchange: HTTP bodies, operations, events and error co
 YAML, the wire is JSON.
 
 **Status:** there is no contract yet, they are added one by one. The generator reads the contracts
-and checks the names in them. It generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md)
-lists what the tool has to get right.
+and checks them. It generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md) lists what the
+tool has to get right.
 
 ## Layout
 
@@ -48,13 +48,17 @@ CreateImageRequest:
 | `string`, `integer`, `number`, `boolean`, `object`, `any` | As in JSON |
 | `uuid`, `timestamp` | A UUID with hyphens; an RFC 3339 moment with a time zone |
 
-The name of a type starts with a capital letter and has only letters and digits.
+The name of a type starts with a capital letter and has only letters and digits. A type with a
+name is never null: write `| null` where it is used.
 
 A field that is not listed is refused, unless the type says `open: true`.
 
 A field or a type that needs more than its name is a map: `type`, `doc`, `enum`, `pattern`, `min`,
 `max`, `minLength`, `maxLength`, `minItems`, `maxItems`, `notBlank`. Write `doc` only when it says
 something the name does not. `enum` is a list of values, or a map from each value to its doc.
+
+A key that means nothing for its type is refused, such as `min` on a string. An object inside an
+object is a type with a name of its own.
 
 A pattern has examples beside it, because a wrong pattern gives wrong code in every language:
 
@@ -65,6 +69,9 @@ AlbumName:
   valid: [holidays, holidays.summer]
   invalid: [Holidays.Summer, holidays.]
 ```
+
+The generator tries the examples. Write `[0-9]` instead of `\d`: languages differ on `\d`, `\w`,
+`\s` and `\b`.
 
 ### Rules between fields
 
@@ -77,7 +84,8 @@ when:
     succeeded: { startedAt: timestamp, finishedAt: timestamp }
 ```
 
-A rule for several values names them together: `queued, running:`.
+A rule for several values names them together: `queued, running:`. Every value of the field is in
+the table, with `{}` when it has no rule. A rule only narrows what the field holds.
 
 `atMostOne: [cursor, offset]` lets one of the fields have a value, not both. `schema` takes plain
 JSON Schema, for the few types this notation cannot say.

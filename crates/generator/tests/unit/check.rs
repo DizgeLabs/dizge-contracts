@@ -3,7 +3,7 @@
 use dizge_contracts_generator::{Contract, Contracts, from_yaml, problems_of};
 
 /// Each file is `(name, yaml)`. `types` stands for the whole folder.
-fn contract(name: &str, files: &[(&str, &str)]) -> Contract {
+pub fn contract(name: &str, files: &[(&str, &str)]) -> Contract {
     let header = format!("contract: {name}\nversion: '1.0'\n");
     let mut contract: Contract = from_yaml("contract.yaml", &header).expect("the header is valid");
     for (file, yaml) in files {
@@ -20,7 +20,7 @@ fn contract(name: &str, files: &[(&str, &str)]) -> Contract {
     contract
 }
 
-fn problems_in(contracts: Vec<Contract>) -> Vec<String> {
+pub fn problems_in(contracts: Vec<Contract>) -> Vec<String> {
     let contracts: Contracts = contracts
         .into_iter()
         .map(|contract| (contract.name.clone(), contract))
@@ -29,7 +29,7 @@ fn problems_in(contracts: Vec<Contract>) -> Vec<String> {
 }
 
 /// The problems of one contract, `images`, without its name in front.
-fn problems(files: &[(&str, &str)]) -> Vec<String> {
+pub fn problems(files: &[(&str, &str)]) -> Vec<String> {
     problems_in(vec![contract("images", files)])
         .iter()
         .map(|problem| {
@@ -39,7 +39,7 @@ fn problems(files: &[(&str, &str)]) -> Vec<String> {
         .collect()
 }
 
-const NONE: [&str; 0] = [];
+pub const NONE: [&str; 0] = [];
 
 #[test]
 fn a_contract_without_mistakes_has_no_problems() {

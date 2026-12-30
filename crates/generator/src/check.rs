@@ -1,22 +1,16 @@
-//! Finds names that are spelled well and still wrong, such as a type that does not exist.
+//! Finds what is spelled well and still wrong, such as a type that does not exist.
+
+mod between;
+mod rules;
 
 use std::collections::HashSet;
 
 use indexmap::IndexMap;
 
+use crate::base::{BUILT_IN, base_of};
 use crate::contract::{Contract, Contracts};
 use crate::definition::{Choices, Definition, FieldName};
-
-const BUILT_IN: [&str; 8] = [
-    "string",
-    "integer",
-    "number",
-    "boolean",
-    "object",
-    "any",
-    "uuid",
-    "timestamp",
-];
+use crate::type_ref::TypeRef;
 
 struct Check<'a> {
     contracts: &'a Contracts,
@@ -68,6 +62,7 @@ impl Check<'_> {
     fn types(&mut self) {
         for (name, definition) in &self.contract.types {
             self.type_name(name, name);
+            self.named(name, definition);
             self.definition(name, definition);
         }
     }
@@ -79,10 +74,22 @@ impl Check<'_> {
                 self.reference(name, &type_ref.name);
             }
             self.reference(name, &operation.returns.name);
+            if let Some(query) = &operation.query {
+                self.query(name, query);
+            }
             if !seen.insert(operation.http.to_string()) {
                 let problem = format!("another operation is `{}` too", operation.http);
                 self.report(name, &problem);
             }
+        }
+    }
+
+    /// The parts of a query have names, so its type has fields.
+    fn query(&mut self, name: &str, query: &TypeRef) {
+        if let Some(base) = base_of(self.contracts, self.contract, query)
+            && base.definition.is_none_or(|query| query.fields.is_none())
+        {
+            self.report(name, "`query` needs a type with `fields`");
         }
     }
 
@@ -118,6 +125,7 @@ impl Check<'_> {
         if let Some(type_ref) = &definition.type_ref {
             self.reference(place, &type_ref.name);
         }
+        self.rules(place, definition);
         if let Some(fields) = &definition.fields {
             self.fields(place, fields);
         }
@@ -129,6 +137,9 @@ impl Check<'_> {
             let place = format!("{place}.{}", field.name);
             if !seen.insert(&field.name) {
                 self.report(&place, "the field is written twice");
+            }
+            if definition.fields.is_some() || definition.schema.is_some() {
+                self.report(&place, "write `fields` and `schema` in a type with a name");
             }
             self.definition(&place, definition);
         }
