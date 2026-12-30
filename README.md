@@ -1,0 +1,107 @@
+# dizge-contracts
+
+The shapes dizge services exchange: HTTP bodies, operations, events and error codes. The files are
+YAML, the wire is JSON.
+
+**Status:** there is no contract yet, they are added one by one. The generator reads one file of
+objects so far, and generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md) lists what the
+tool has to get right.
+
+## Layout
+
+```
+contracts/images/
+  contract.yaml              name, version and the types it uses from other contracts
+  operations.yaml            the HTTP API
+  events.yaml
+  errors.yaml
+  types/
+    ImageDto.yaml            one object, with the small types only it uses
+    ThumbnailDto.yaml
+    ...
+    shared.yaml              small types that several files use
+```
+
+- Each object has a file of its own name, so a diff names what it changed.
+- A type is written once. Files of one contract see each other's types without `use`.
+- A large contract has a folder for each topic, with these files inside it.
+
+## Types
+
+```yaml
+CreateImageRequest:
+  fields:
+    name: ImageName
+    caption?: Caption
+    maxWidth?: MaxWidth | null
+```
+
+| Written | Meaning |
+|---|---|
+| `name: T` | Always there, never null |
+| `name?: T` | May be absent |
+| `name: T \| null` | Always there, may be null |
+| `T[]` | A list |
+| `string`, `integer`, `number`, `boolean`, `object`, `any` | As in JSON |
+| `uuid`, `timestamp` | A UUID with hyphens; an RFC 3339 moment with a time zone |
+
+A field that is not listed is refused, unless the type says `open: true`.
+
+A field or a type that needs more than its name is a map: `type`, `doc`, `enum`, `pattern`, `min`,
+`max`, `minLength`, `maxLength`, `minItems`, `maxItems`, `notBlank`. Write `doc` only when it says
+something the name does not.
+
+A pattern has examples beside it, because a wrong pattern gives wrong code in every language:
+
+```yaml
+AlbumName:
+  type: string
+  pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$'
+  valid: [holidays, holidays.summer]
+  invalid: [Holidays.Summer, holidays.]
+```
+
+### Rules between fields
+
+`when` is a table: for each value of one field, what the others hold.
+
+```yaml
+when:
+  status:
+    queued:    { startedAt: null,      finishedAt: null }
+    succeeded: { startedAt: timestamp, finishedAt: timestamp }
+```
+
+`atMostOne: [cursor, offset]` lets one of the fields have a value, not both. `schema` takes plain
+JSON Schema, for the few types this notation cannot say.
+
+### Types of another contract
+
+`use` in `contract.yaml` names them. They are never copied.
+
+```yaml
+use:
+  text-search: [SearchRequest]
+```
+
+## Operations
+
+```yaml
+listImages:
+  http: GET /images
+  query: PageParams
+  returns: page of ImageDto
+```
+
+`returns` is a type, or `list of`, `page of` or `cursor of` a type. `body` is the type of the
+request.
+
+## Development
+
+```bash
+cargo run -- contracts/images/types/PageParams.yaml   # list the types of a file
+task check                                                # before a push
+task test                                                 # every test
+```
+
+The generator is in `crates/generator`.
