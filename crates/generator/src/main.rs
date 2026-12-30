@@ -1,9 +1,12 @@
+//! Lists what the contracts it is given hold.
+
+use std::env;
 use std::error::Error;
 use std::io::{self, Write};
+use std::path::Path;
 use std::process::ExitCode;
-use std::{env, fs};
 
-use dizge_contracts_generator::{Choices, Definition, definitions_of};
+use dizge_contracts_generator::{Choices, Contract, Definition, read_contract};
 
 fn main() -> ExitCode {
     match list() {
@@ -16,34 +19,53 @@ fn main() -> ExitCode {
 }
 
 fn list() -> Result<(), Box<dyn Error>> {
-    let files: Vec<String> = env::args().skip(1).collect();
-    if files.is_empty() {
-        return Err("error: name a YAML file".into());
+    let folders: Vec<String> = env::args().skip(1).collect();
+    if folders.is_empty() {
+        return Err("error: name the folder of a contract".into());
     }
 
     let mut output = io::stdout().lock();
-    for file in files {
-        let yaml = fs::read_to_string(&file).map_err(|error| format!("error: {file}: {error}"))?;
-        for (name, definition) in definitions_of(&file, &yaml)? {
-            writeln!(output, "{name}: {}", summary_of(&definition))?;
-            for (name, field) in definition.fields.iter().flatten() {
-                writeln!(output, "  {name}: {}", summary_of(field))?;
-            }
-        }
+    for folder in folders {
+        let contract = read_contract(Path::new(&folder))?;
+        write_summary(&mut output, &contract)?;
     }
+    Ok(())
+}
 
+fn write_summary(output: &mut impl Write, contract: &Contract) -> io::Result<()> {
+    writeln!(output, "{} {}", contract.name, contract.version)?;
+    for (other, types) in &contract.uses {
+        writeln!(output, "  use {other}: {}", types.join(", "))?;
+    }
+    for (name, definition) in &contract.types {
+        writeln!(output, "  type {name}: {}", summary_of(definition))?;
+    }
+    for (name, operation) in &contract.operations {
+        let (http, returns) = (&operation.http, &operation.returns);
+        writeln!(output, "  operation {name}: {http} -> {returns}")?;
+    }
+    for (name, event) in &contract.events {
+        writeln!(output, "  event {name}: {}", event.data)?;
+    }
+    for (status, codes) in &contract.errors {
+        writeln!(output, "  error {status}: {}", names_of(codes))?;
+    }
     Ok(())
 }
 
 fn summary_of(definition: &Definition) -> String {
     if let Some(type_ref) = &definition.type_ref {
         type_ref.to_string()
-    } else if let Some(Choices(choices)) = &definition.choices {
-        let values: Vec<_> = choices.keys().map(String::as_str).collect();
-        values.join(", ")
+    } else if let Some(choices) = &definition.choices {
+        names_of(choices)
     } else if definition.schema.is_some() {
         "JSON Schema".to_owned()
     } else {
         "object".to_owned()
     }
+}
+
+fn names_of(Choices(choices): &Choices) -> String {
+    let names: Vec<_> = choices.keys().map(String::as_str).collect();
+    names.join(", ")
 }

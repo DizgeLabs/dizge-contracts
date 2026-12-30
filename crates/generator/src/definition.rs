@@ -152,16 +152,3 @@ impl fmt::Display for FieldName {
         write!(f, "{}{mark}", self.name)
     }
 }
-
-/// Says the file, the line and what is wrong there.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct InvalidYaml(String);
-
-/// `file` is only the name an error shows.
-pub fn definitions_of(file: &str, yaml: &str) -> Result<Definitions, InvalidYaml> {
-    serde_saphyr::from_str(yaml).map_err(|error| {
-        let options = serde_saphyr::render_options! { source_name: Some(file) };
-        InvalidYaml(error.render_with_options(options))
-    })
-}

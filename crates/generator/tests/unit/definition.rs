@@ -1,17 +1,17 @@
 //! What a types file says, and the mistakes it is refused for.
 
-use dizge_contracts_generator::{Choices, Definition, TypeRef, Values, definitions_of};
+use dizge_contracts_generator::{Choices, Definition, Definitions, TypeRef, Values, from_yaml};
 use serde_json::json;
 
 /// The only type of a file.
 fn read(yaml: &str) -> Definition {
-    let mut definitions = definitions_of("page.yaml", yaml).expect("the file is valid");
+    let mut definitions: Definitions = from_yaml("page.yaml", yaml).expect("the file is valid");
     let (_, definition) = definitions.pop().expect("the file has a type");
     definition
 }
 
 fn refusal_of(yaml: &str) -> String {
-    definitions_of("page.yaml", yaml)
+    from_yaml::<Definitions>("page.yaml", yaml)
         .expect_err("the file is not valid")
         .to_string()
 }
@@ -27,8 +27,8 @@ fn choices<const N: usize>(values: [(&str, Option<&str>); N]) -> Choices {
 
 #[test]
 fn types_keep_the_order_of_the_file() {
-    let definitions =
-        definitions_of("page.yaml", "B: uuid\nC: uuid\nA: uuid\n").expect("the file is valid");
+    let definitions: Definitions =
+        from_yaml("page.yaml", "B: uuid\nC: uuid\nA: uuid\n").expect("the file is valid");
 
     assert!(definitions.keys().eq(["B", "C", "A"]));
 }

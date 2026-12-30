@@ -1,0 +1,99 @@
+//! What `contract.yaml`, `events.yaml` and `errors.yaml` say.
+
+use dizge_contracts_generator::{Choices, Contract, Errors, Events, from_yaml};
+
+#[test]
+fn a_contract_has_a_name_a_version_and_the_types_it_uses() {
+    let contract: Contract = from_yaml(
+        "contract.yaml",
+        "
+contract: images
+version: 1.10
+doc: Images and their sizes.
+use:
+  text-search: [SearchRequest, SortOrder]
+",
+    )
+    .expect("the file is valid");
+
+    assert_eq!(contract.name, "images");
+    assert_eq!(contract.version, "1.10");
+    assert_eq!(contract.doc.as_deref(), Some("Images and their sizes."));
+    assert_eq!(contract.uses["text-search"], ["SearchRequest", "SortOrder"]);
+}
+
+#[test]
+fn a_contract_may_use_no_other() {
+    let contract: Contract = from_yaml("contract.yaml", "contract: images\nversion: '1.0'\n")
+        .expect("the file is valid");
+
+    assert!(contract.uses.is_empty());
+}
+
+#[test]
+fn what_belongs_to_another_file_is_refused_in_contract_yaml() {
+    for key in ["types", "operations", "events", "errors", "uses", "name"] {
+        let yaml = format!("contract: images\nversion: '1.0'\n{key}: {{}}\n");
+        let refusal = from_yaml::<Contract>("contract.yaml", &yaml)
+            .expect_err("the file is not valid")
+            .to_string();
+
+        let expected = format!("unknown field `{key}`");
+        assert!(refusal.contains(&expected), "{refusal}");
+    }
+}
+
+#[test]
+fn an_event_describes_its_data() {
+    let events: Events = from_yaml(
+        "events.yaml",
+        "
+images.image.resized:
+  data: ImageResizedData
+  subject: imageId
+  doc: The new size is ready.
+  fields: { imageId: uuid, width?: integer }
+",
+    )
+    .expect("the file is valid");
+    let resized = &events["images.image.resized"];
+    let fields: Vec<_> = resized.fields.keys().map(ToString::to_string).collect();
+
+    assert_eq!(resized.data, "ImageResizedData");
+    assert_eq!(resized.subject, "imageId");
+    assert_eq!(resized.doc.as_deref(), Some("The new size is ready."));
+    assert_eq!(fields, ["imageId", "width?"]);
+}
+
+#[test]
+fn a_misspelled_key_of_an_event_is_refused() {
+    let yaml = "a.b:\n  data: B\n  subject: id\n  fields: {}\n  docs: No.\n";
+    let refusal = from_yaml::<Events>("events.yaml", yaml)
+        .expect_err("the file is not valid")
+        .to_string();
+
+    assert!(refusal.contains("unknown field `docs`"), "{refusal}");
+}
+
+#[test]
+fn error_codes_are_under_their_status() {
+    let errors: Errors = from_yaml(
+        "errors.yaml",
+        "404:\n  IMAGE_NOT_FOUND: No such image.\n500: [INTERNAL_ERROR]\n",
+    )
+    .expect("the file is valid");
+    let Choices(not_found) = &errors[&404];
+    let Choices(internal) = &errors[&500];
+
+    assert_eq!(
+        not_found["IMAGE_NOT_FOUND"].as_deref(),
+        Some("No such image.")
+    );
+    assert_eq!(internal["INTERNAL_ERROR"], None);
+}
+
+#[test]
+fn a_status_that_is_no_number_is_refused() {
+    from_yaml::<Errors>("errors.yaml", "4xx: [IMAGE_NOT_FOUND]\n")
+        .expect_err("the file is not valid");
+}

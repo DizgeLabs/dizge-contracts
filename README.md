@@ -3,9 +3,9 @@
 The shapes dizge services exchange: HTTP bodies, operations, events and error codes. The files are
 YAML, the wire is JSON.
 
-**Status:** there is no contract yet, they are added one by one. The generator reads the type files
-so far, and generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md) lists what the tool has
-to get right.
+**Status:** there is no contract yet, they are added one by one. The generator reads whole
+contracts, and generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md) lists what the tool
+has to get right.
 
 ## Layout
 
@@ -23,8 +23,10 @@ contracts/images/
 ```
 
 - Each object has a file of its own name, so a diff names what it changed.
+- A file or folder of another name is refused.
 - A type is written once. Files of one contract see each other's types without `use`.
-- A large contract has a folder for each topic, with these files inside it.
+- A large contract has a folder for each topic, with these files inside it. The generator does not
+  read that yet.
 
 ## Types
 
@@ -98,12 +100,19 @@ listImages:
 `returns` is a type, or `list of`, `page of` or `cursor of` a type. `body` is the type of the
 request.
 
+## Events and errors
+
+`events.yaml` names each event. `data` is the name of the type that `fields` describes, `subject`
+the field that says what the event is about.
+
+`errors.yaml` lists the error codes under their HTTP status, written like the values of an `enum`.
+
 ## Development
 
 ```bash
-cargo run -- contracts/*/types/*.yaml   # list every type
-task check                              # before a push
-task test                               # every test
+cargo run -- contracts/*   # list what each contract holds
+task check                 # before a push
+task test                  # every test
 ```
 
 The generator is in `crates/generator`.
