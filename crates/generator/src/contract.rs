@@ -6,6 +6,9 @@ use serde::Deserialize;
 use crate::definition::{Choices, Definition, Definitions, FieldName};
 use crate::operation::Operations;
 
+/// Every contract, by its name.
+pub type Contracts = IndexMap<String, Contract>;
+
 /// `contract.yaml` writes the fields above `types`, the other files write the rest.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -1,0 +1,177 @@
+//! Finds names that are spelled well and still wrong, such as a type that does not exist.
+
+use std::collections::HashSet;
+
+use indexmap::IndexMap;
+
+use crate::contract::{Contract, Contracts};
+use crate::definition::{Choices, Definition, FieldName};
+
+const BUILT_IN: [&str; 8] = [
+    "string",
+    "integer",
+    "number",
+    "boolean",
+    "object",
+    "any",
+    "uuid",
+    "timestamp",
+];
+
+struct Check<'a> {
+    contracts: &'a Contracts,
+    contract: &'a Contract,
+    problems: Vec<String>,
+}
+
+impl Check<'_> {
+    fn report(&mut self, place: &str, problem: &str) {
+        let contract = &self.contract.name;
+        self.problems
+            .push(format!("error: {contract}: {place}: {problem}"));
+    }
+
+    fn uses(&mut self) {
+        for (other, names) in &self.contract.uses {
+            let Some(used) = self.contracts.get(other) else {
+                self.report("use", &format!("there is no contract `{other}`"));
+                continue;
+            };
+            for name in names {
+                if !used.types.contains_key(name) {
+                    self.report("use", &format!("`{other}` has no type `{name}`"));
+                }
+                if self.contract.types.contains_key(name) {
+                    self.report("use", &format!("this contract has a type `{name}` too"));
+                }
+            }
+        }
+    }
+
+    /// Follows `use` from contract to contract, looking for a way back to this one.
+    fn circle(&mut self) {
+        let mut seen = HashSet::new();
+        let mut next: Vec<_> = self.contract.uses.keys().collect();
+        while let Some(name) = next.pop() {
+            if *name == self.contract.name {
+                self.report("use", "the contracts use each other in a circle");
+                return;
+            }
+            if seen.insert(name)
+                && let Some(other) = self.contracts.get(name)
+            {
+                next.extend(other.uses.keys());
+            }
+        }
+    }
+
+    fn types(&mut self) {
+        for (name, definition) in &self.contract.types {
+            self.type_name(name, name);
+            self.definition(name, definition);
+        }
+    }
+
+    fn operations(&mut self) {
+        let mut seen = HashSet::new();
+        for (name, operation) in &self.contract.operations {
+            for type_ref in operation.query.iter().chain(&operation.body) {
+                self.reference(name, &type_ref.name);
+            }
+            self.reference(name, &operation.returns.name);
+            if !seen.insert(operation.http.to_string()) {
+                let problem = format!("another operation is `{}` too", operation.http);
+                self.report(name, &problem);
+            }
+        }
+    }
+
+    fn events(&mut self) {
+        let mut seen = HashSet::new();
+        for (name, event) in &self.contract.events {
+            self.type_name(name, &event.data);
+            if self.is_type(&event.data) || !seen.insert(&event.data) {
+                self.report(name, &format!("there is another type `{}`", event.data));
+            }
+            let mut fields = event.fields.keys();
+            if !fields.any(|field| field.name == event.subject && !field.optional) {
+                let problem = format!("no field `{}` that is always there", event.subject);
+                self.report(name, &problem);
+            }
+            self.fields(name, &event.fields);
+        }
+    }
+
+    fn errors(&mut self) {
+        let mut seen = HashSet::new();
+        for (status, Choices(codes)) in &self.contract.errors {
+            for code in codes.keys() {
+                if !seen.insert(code) {
+                    let problem = format!("`{code}` is under another status too");
+                    self.report(&status.to_string(), &problem);
+                }
+            }
+        }
+    }
+
+    fn definition(&mut self, place: &str, definition: &Definition) {
+        if let Some(type_ref) = &definition.type_ref {
+            self.reference(place, &type_ref.name);
+        }
+        if let Some(fields) = &definition.fields {
+            self.fields(place, fields);
+        }
+    }
+
+    fn fields(&mut self, place: &str, fields: &IndexMap<FieldName, Definition>) {
+        let mut seen = HashSet::new();
+        for (field, definition) in fields {
+            let place = format!("{place}.{}", field.name);
+            if !seen.insert(&field.name) {
+                self.report(&place, "the field is written twice");
+            }
+            self.definition(&place, definition);
+        }
+    }
+
+    fn reference(&mut self, place: &str, name: &str) {
+        if !self.is_type(name) {
+            self.report(place, &format!("there is no type `{name}`"));
+        }
+    }
+
+    fn type_name(&mut self, place: &str, name: &str) {
+        let capital = name.starts_with(|c: char| c.is_ascii_uppercase());
+        if !capital || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
+            self.report(place, &format!("write `{name}` like `ImageDto`"));
+        }
+    }
+
+    fn is_type(&self, name: &str) -> bool {
+        let mut used = self.contract.uses.values().flatten();
+        BUILT_IN.contains(&name)
+            || self.contract.types.contains_key(name)
+            || used.any(|used| used == name)
+    }
+}
+
+/// One line for each problem. Empty when the contracts have none.
+#[must_use]
+pub fn problems_of(contracts: &Contracts) -> Vec<String> {
+    let mut problems = Vec::new();
+    for contract in contracts.values() {
+        let mut check = Check {
+            contracts,
+            contract,
+            problems: Vec::new(),
+        };
+        check.uses();
+        check.circle();
+        check.types();
+        check.operations();
+        check.events();
+        check.errors();
+        problems.extend(check.problems);
+    }
+    problems
+}

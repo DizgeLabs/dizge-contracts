@@ -3,9 +3,9 @@
 The shapes dizge services exchange: HTTP bodies, operations, events and error codes. The files are
 YAML, the wire is JSON.
 
-**Status:** there is no contract yet, they are added one by one. The generator reads whole
-contracts, and generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md) lists what the tool
-has to get right.
+**Status:** there is no contract yet, they are added one by one. The generator reads the contracts
+and checks the names in them. It generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md)
+lists what the tool has to get right.
 
 ## Layout
 
@@ -22,6 +22,7 @@ contracts/images/
     shared.yaml              small types that several files use
 ```
 
+- The folder has the name of its contract.
 - Each object has a file of its own name, so a diff names what it changed.
 - A file or folder of another name is refused.
 - A type is written once. Files of one contract see each other's types without `use`.
@@ -46,6 +47,8 @@ CreateImageRequest:
 | `T[]` | A list |
 | `string`, `integer`, `number`, `boolean`, `object`, `any` | As in JSON |
 | `uuid`, `timestamp` | A UUID with hyphens; an RFC 3339 moment with a time zone |
+
+The name of a type starts with a capital letter and has only letters and digits.
 
 A field that is not listed is refused, unless the type says `open: true`.
 
@@ -81,7 +84,8 @@ JSON Schema, for the few types this notation cannot say.
 
 ### Types of another contract
 
-`use` in `contract.yaml` names them. They are never copied.
+`use` in `contract.yaml` names them. They are never copied, and two contracts may not use each
+other.
 
 ```yaml
 use:
@@ -110,9 +114,9 @@ the field that says what the event is about.
 ## Development
 
 ```bash
-cargo run -- contracts/*   # list what each contract holds
-task check                 # before a push
-task test                  # every test
+cargo run -- contracts   # check the contracts and list what they hold
+task check               # before a push
+task test                # every test
 ```
 
 The generator is in `crates/generator`.

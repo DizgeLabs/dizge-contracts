@@ -6,7 +6,7 @@ use std::{fs, io};
 
 use serde::de::DeserializeOwned;
 
-use crate::contract::Contract;
+use crate::contract::{Contract, Contracts};
 use crate::definition::Definitions;
 use crate::yaml::{InvalidYaml, from_yaml};
 
@@ -23,9 +23,26 @@ pub enum InvalidFolder {
 
     #[error("error: {}: another file already has a type `{name}`", path.display())]
     TypeTwice { path: PathBuf, name: String },
+
+    #[error("error: {}: the contract in it is named `{name}`", path.display())]
+    OtherName { path: PathBuf, name: String },
 }
 
-pub fn read_contract(folder: &Path) -> Result<Contract, InvalidFolder> {
+/// `folder` has a folder for each contract, of the same name.
+pub fn read_contracts(folder: &Path) -> Result<Contracts, InvalidFolder> {
+    let mut contracts = Contracts::new();
+    for path in paths_in(folder)? {
+        let contract = read_contract(&path)?;
+        let name = contract.name.clone();
+        if path.file_name() != Some(OsStr::new(&name)) {
+            return Err(InvalidFolder::OtherName { path, name });
+        }
+        contracts.insert(name, contract);
+    }
+    Ok(contracts)
+}
+
+fn read_contract(folder: &Path) -> Result<Contract, InvalidFolder> {
     let mut contract: Contract = read_file(&folder.join("contract.yaml"))?;
     for path in paths_in(folder)? {
         match path.file_name().and_then(OsStr::to_str) {

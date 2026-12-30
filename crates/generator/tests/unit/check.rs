@@ -1,0 +1,252 @@
+//! The mistakes that `problems_of` finds in contracts that are spelled well.
+
+use dizge_contracts_generator::{Contract, Contracts, from_yaml, problems_of};
+
+/// Each file is `(name, yaml)`. `types` stands for the whole folder.
+fn contract(name: &str, files: &[(&str, &str)]) -> Contract {
+    let header = format!("contract: {name}\nversion: '1.0'\n");
+    let mut contract: Contract = from_yaml("contract.yaml", &header).expect("the header is valid");
+    for (file, yaml) in files {
+        let read = match *file {
+            "use" => from_yaml(file, yaml).map(|uses| contract.uses = uses),
+            "types" => from_yaml(file, yaml).map(|types| contract.types = types),
+            "operations" => from_yaml(file, yaml).map(|read| contract.operations = read),
+            "events" => from_yaml(file, yaml).map(|events| contract.events = events),
+            "errors" => from_yaml(file, yaml).map(|errors| contract.errors = errors),
+            _ => panic!("a contract has no file {file}"),
+        };
+        read.expect("the file is valid");
+    }
+    contract
+}
+
+fn problems_in(contracts: Vec<Contract>) -> Vec<String> {
+    let contracts: Contracts = contracts
+        .into_iter()
+        .map(|contract| (contract.name.clone(), contract))
+        .collect();
+    problems_of(&contracts)
+}
+
+/// The problems of one contract, `images`, without its name in front.
+fn problems(files: &[(&str, &str)]) -> Vec<String> {
+    problems_in(vec![contract("images", files)])
+        .iter()
+        .map(|problem| {
+            let problem = problem.strip_prefix("error: images: ");
+            problem.expect("the contract is named").to_owned()
+        })
+        .collect()
+}
+
+const NONE: [&str; 0] = [];
+
+#[test]
+fn a_contract_without_mistakes_has_no_problems() {
+    let images = contract(
+        "images",
+        &[
+            ("use", "text-search: [SearchRequest]"),
+            (
+                "types",
+                "ImageDto: { fields: { id: uuid, parent: ImageDto | null, tags: 'Tag[]' } }\nTag: string",
+            ),
+            (
+                "operations",
+                "getImage: { http: 'GET /images/{id}', returns: ImageDto }\n\
+                 queryImages: { http: 'POST /images', body: SearchRequest, returns: page of ImageDto }",
+            ),
+            (
+                "events",
+                "image.resized: { data: ResizedData, subject: id, fields: { id: uuid, tag?: Tag } }",
+            ),
+            ("errors", "404: [IMAGE_NOT_FOUND]\n409: [IMAGE_LOCKED]"),
+        ],
+    );
+    let query = contract("text-search", &[("types", "SearchRequest: { fields: {} }")]);
+
+    assert_eq!(problems_in(vec![images, query]), NONE);
+}
+
+#[test]
+fn the_types_of_the_notation_need_no_definition() {
+    for name in [
+        "string",
+        "integer",
+        "number",
+        "boolean",
+        "object",
+        "any",
+        "uuid",
+        "timestamp",
+    ] {
+        assert_eq!(problems(&[("types", &format!("Alias: {name}"))]), NONE);
+    }
+}
+
+#[test]
+fn a_type_that_does_not_exist_is_found_wherever_it_is_named() {
+    let types = "Size: Pixels\nImageDto: { fields: { size: 'Widht[] | null' } }";
+    let operations =
+        "resize: { http: PUT /a, query: Params, body: Resize, returns: list of Image }";
+    let events = "resized: { data: Data, subject: id, fields: { id: Id } }";
+
+    assert_eq!(
+        problems(&[
+            ("types", types),
+            ("operations", operations),
+            ("events", events)
+        ]),
+        [
+            "Size: there is no type `Pixels`",
+            "ImageDto.size: there is no type `Widht`",
+            "resize: there is no type `Params`",
+            "resize: there is no type `Resize`",
+            "resize: there is no type `Image`",
+            "resized.id: there is no type `Id`",
+        ]
+    );
+}
+
+#[test]
+fn the_name_of_a_type_is_like_image_dto() {
+    let types = "imageDto: uuid\nImage-Dto: uuid\nstring: uuid\nSha256: uuid";
+    let events = "resized: { data: resizedData, subject: id, fields: { id: uuid } }";
+
+    assert_eq!(
+        problems(&[("types", types), ("events", events)]),
+        [
+            "imageDto: write `imageDto` like `ImageDto`",
+            "Image-Dto: write `Image-Dto` like `ImageDto`",
+            "string: write `string` like `ImageDto`",
+            "resized: write `resizedData` like `ImageDto`",
+        ]
+    );
+}
+
+#[test]
+fn a_field_is_written_once_with_or_without_its_mark() {
+    let types = "Page: { fields: { size: integer, size?: integer } }";
+
+    assert_eq!(
+        problems(&[("types", types)]),
+        ["Page.size: the field is written twice"]
+    );
+}
+
+#[test]
+fn use_names_types_that_the_other_contract_has() {
+    let images = contract(
+        "images",
+        &[
+            ("use", "disks: [Disk]\ntext-search: [Query, Sort]"),
+            ("types", "Sort: string"),
+        ],
+    );
+    let query = contract("text-search", &[("types", "Sort: string")]);
+
+    assert_eq!(
+        problems_in(vec![images, query]),
+        [
+            "error: images: use: there is no contract `disks`",
+            "error: images: use: `text-search` has no type `Query`",
+            "error: images: use: this contract has a type `Sort` too",
+        ]
+    );
+}
+
+#[test]
+fn a_type_of_another_contract_needs_use() {
+    let images = contract("images", &[("types", "Image: { fields: { disk: Disk } }")]);
+    let disks = contract("disks", &[("types", "Disk: string")]);
+
+    assert_eq!(
+        problems_in(vec![images, disks]),
+        ["error: images: Image.disk: there is no type `Disk`"]
+    );
+}
+
+#[test]
+fn contracts_may_not_use_each_other_in_a_circle() {
+    let circle = problems_in(vec![
+        contract("first", &[("use", "middle: []")]),
+        contract("middle", &[("use", "last: []\nfirst: []")]),
+        contract("last", &[("use", "first: []")]),
+        contract("outside", &[("use", "last: []")]),
+    ]);
+
+    assert_eq!(
+        circle,
+        [
+            "error: first: use: the contracts use each other in a circle",
+            "error: middle: use: the contracts use each other in a circle",
+            "error: last: use: the contracts use each other in a circle",
+        ]
+    );
+}
+
+#[test]
+fn two_operations_may_not_answer_the_same_call() {
+    let operations = "listImages: { http: GET /images, returns: list of uuid }\n\
+                      addImage: { http: POST /images, returns: uuid }\n\
+                      allImages: { http: GET /images, returns: list of uuid }";
+
+    assert_eq!(
+        problems(&[("operations", operations)]),
+        ["allImages: another operation is `GET /images` too"]
+    );
+}
+
+#[test]
+fn the_data_of_an_event_is_a_new_type() {
+    let query = contract("text-search", &[("types", "Query: string")]);
+    let event = |data| format!("{{ data: {data}, subject: id, fields: {{ id: uuid }} }}");
+    let events = format!(
+        "added: {}\nresized: {}\nremoved: {}\nfound: {}",
+        event("Changed"),
+        event("Changed"),
+        event("Image"),
+        event("Query")
+    );
+    let images = contract(
+        "images",
+        &[
+            ("use", "text-search: [Query]"),
+            ("types", "Image: string"),
+            ("events", &events),
+        ],
+    );
+
+    assert_eq!(
+        problems_in(vec![images, query]),
+        [
+            "error: images: resized: there is another type `Changed`",
+            "error: images: removed: there is another type `Image`",
+            "error: images: found: there is another type `Query`",
+        ]
+    );
+}
+
+#[test]
+fn the_subject_of_an_event_is_a_field_that_is_always_there() {
+    let events = "added: { data: Added, subject: imageId, fields: { id: uuid } }\n\
+                  removed: { data: Removed, subject: id, fields: { id?: uuid } }";
+
+    assert_eq!(
+        problems(&[("events", events)]),
+        [
+            "added: no field `imageId` that is always there",
+            "removed: no field `id` that is always there",
+        ]
+    );
+}
+
+#[test]
+fn an_error_code_has_one_status() {
+    let errors = "404: [IMAGE_NOT_FOUND]\n410: [IMAGE_GONE, IMAGE_NOT_FOUND]";
+
+    assert_eq!(
+        problems(&[("errors", errors)]),
+        ["410: `IMAGE_NOT_FOUND` is under another status too"]
+    );
+}

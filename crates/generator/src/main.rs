@@ -1,4 +1,4 @@
-//! Lists what the contracts it is given hold.
+//! Checks the contracts in a folder and lists what they hold.
 
 use std::env;
 use std::error::Error;
@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use dizge_contracts_generator::{Choices, Contract, Definition, read_contract};
+use dizge_contracts_generator::{Choices, Contract, Definition, problems_of, read_contracts};
 
 fn main() -> ExitCode {
     match list() {
@@ -17,17 +17,19 @@ fn main() -> ExitCode {
         }
     }
 }
-
 fn list() -> Result<(), Box<dyn Error>> {
-    let folders: Vec<String> = env::args().skip(1).collect();
-    if folders.is_empty() {
-        return Err("error: name the folder of a contract".into());
+    let folder = env::args()
+        .nth(1)
+        .ok_or("error: name the folder of the contracts")?;
+    let contracts = read_contracts(Path::new(&folder))?;
+    let problems = problems_of(&contracts);
+    if !problems.is_empty() {
+        return Err(problems.join("\n").into());
     }
 
     let mut output = io::stdout().lock();
-    for folder in folders {
-        let contract = read_contract(Path::new(&folder))?;
-        write_summary(&mut output, &contract)?;
+    for contract in contracts.values() {
+        write_summary(&mut output, contract)?;
     }
     Ok(())
 }

@@ -1,21 +1,21 @@
-//! What the program prints for the folder of a contract.
+//! What the program prints for a folder of contracts.
 
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
 const CONTRACTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts");
-const HEADER: (&str, &str) = ("contract.yaml", "contract: images\nversion: '1.0'\n");
+const HEADER: (&str, &str) = ("images/contract.yaml", "contract: images\nversion: '1.0'\n");
 
-fn run(folders: &[&str]) -> Output {
+fn run(arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_dizge-contracts-generator"))
-        .args(folders)
+        .args(arguments)
         .output()
         .expect("the program starts")
 }
 
-fn listing_of(folders: &[&str]) -> String {
-    let output = run(folders);
+fn listing_of(folder: &str) -> String {
+    let output = run(&[folder]);
 
     let refusal = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{refusal}");
@@ -23,103 +23,120 @@ fn listing_of(folders: &[&str]) -> String {
 }
 
 /// Fails unless the program ended with an error and wrote nothing to stdout.
-fn refusal_of(folders: &[&str]) -> String {
-    let output = run(folders);
+fn refusal_of(arguments: &[&str]) -> String {
+    let output = run(arguments);
 
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(output.stdout, b"");
     String::from_utf8(output.stderr).expect("stderr is UTF-8")
 }
 
-/// Writes a contract to a folder of its own. Each test gives another name.
-fn contract(name: &str, files: &[(&str, &str)]) -> String {
+/// Writes the files to a folder of their own. Each test gives another name.
+fn folder(name: &str, files: &[(&str, &str)]) -> String {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(folder.join("types")).expect("the folder is writable");
     for (file, yaml) in files {
-        fs::write(folder.join(file), yaml).expect("the folder is writable");
+        let path = folder.join(file);
+        let parent = path.parent().expect("a file is in a folder");
+        fs::create_dir_all(parent).expect("the folder is writable");
+        fs::write(path, yaml).expect("the folder is writable");
     }
     folder.to_str().expect("the path is UTF-8").to_owned()
 }
 
 #[test]
-fn a_contract_is_listed_with_all_its_parts() {
-    let folder = contract(
+fn contracts_are_listed_with_all_their_parts() {
+    let folder = folder(
         "whole",
         &[
             (
-                "contract.yaml",
-                "contract: images\nversion: '1.0'\nuse: { text-search: [SearchRequest, SortOrder] }\n",
+                "text-search/contract.yaml",
+                "contract: text-search\nversion: '2.1'\n",
             ),
             (
-                "types/ImageDto.yaml",
+                "text-search/types/shared.yaml",
+                "Query: string\nSort: string\n",
+            ),
+            (
+                "images/contract.yaml",
+                "contract: images\nversion: '1.0'\nuse: { text-search: [Query, Sort] }\n",
+            ),
+            (
+                "images/types/ImageDto.yaml",
                 "ImageDto: { fields: {} }\nFormat: { enum: [png, webp] }\n",
             ),
             (
-                "types/shared.yaml",
+                "images/types/shared.yaml",
                 "Tags: string[]\nMeta: { schema: {} }\n",
             ),
             (
-                "operations.yaml",
+                "images/operations.yaml",
                 "listImages: { http: GET /images, returns: page of ImageDto }\n",
             ),
             (
-                "events.yaml",
-                "images.image.resized: { data: ResizedData, subject: id, fields: {} }\n",
+                "images/events.yaml",
+                "image.resized: { data: ResizedData, subject: id, fields: { id: uuid } }\n",
             ),
-            ("errors.yaml", "404: [IMAGE_NOT_FOUND, FORMAT_NOT_FOUND]\n"),
+            (
+                "images/errors.yaml",
+                "404: [IMAGE_NOT_FOUND, FORMAT_NOT_FOUND]\n",
+            ),
         ],
     );
 
     assert_eq!(
-        listing_of(&[&folder]),
+        listing_of(&folder),
         "\
 images 1.0
-  use text-search: SearchRequest, SortOrder
+  use text-search: Query, Sort
   type ImageDto: object
   type Format: png, webp
   type Tags: string[]
   type Meta: JSON Schema
   operation listImages: GET /images -> page of ImageDto
-  event images.image.resized: ResizedData
+  event image.resized: ResizedData
   error 404: IMAGE_NOT_FOUND, FORMAT_NOT_FOUND
+text-search 2.1
+  type Query: string
+  type Sort: string
 "
     );
 }
 
 #[test]
 fn only_contract_yaml_is_required() {
-    let folder = contract("small", &[HEADER]);
-    fs::remove_dir(format!("{folder}/types")).expect("the folder is empty");
-
-    assert_eq!(listing_of(&[&folder]), "images 1.0\n");
+    assert_eq!(listing_of(&folder("small", &[HEADER])), "images 1.0\n");
 }
 
 #[test]
 fn the_types_are_in_the_order_of_the_file_names() {
     let names = ["E", "B", "D", "A", "C", "F"];
-    let files = names.map(|name| (format!("types/{name}.yaml"), format!("{name}: uuid\n")));
+    let files = names.map(|name| {
+        (
+            format!("images/types/{name}.yaml"),
+            format!("{name}: uuid\n"),
+        )
+    });
     let mut written = vec![HEADER];
-    written.extend(
-        files
-            .iter()
-            .map(|(file, yaml)| (file.as_str(), yaml.as_str())),
-    );
+    written.extend(files.iter().map(|(file, yaml)| (&**file, &**yaml)));
 
     assert_eq!(
-        listing_of(&[&contract("order", &written)]),
+        listing_of(&folder("order", &written)),
         "images 1.0\n  type A: uuid\n  type B: uuid\n  type C: uuid\n  type D: uuid\n  \
          type E: uuid\n  type F: uuid\n"
     );
 }
 
 #[test]
-fn every_contract_of_the_repository_is_listed() {
-    for entry in fs::read_dir(CONTRACTS).expect("the folder exists") {
-        let folder = entry.expect("the folder is readable").path();
-        let listing = listing_of(&[folder.to_str().expect("the path is UTF-8")]);
+fn the_contracts_of_the_repository_have_no_problems() {
+    let listing = listing_of(CONTRACTS);
 
-        for file in fs::read_dir(folder.join("types")).expect("a contract has types") {
+    for contract in fs::read_dir(CONTRACTS).expect("the folder exists") {
+        let types = contract
+            .expect("the folder is readable")
+            .path()
+            .join("types");
+        for file in fs::read_dir(types).expect("a contract has types") {
             let path = file.expect("the folder is readable").path();
             let name = path
                 .file_stem()
@@ -132,17 +149,15 @@ fn every_contract_of_the_repository_is_listed() {
 }
 
 #[test]
-fn several_contracts_are_listed_in_the_order_they_are_named() {
-    let one = contract(
-        "one",
-        &[("contract.yaml", "contract: one\nversion: '1.0'\n")],
-    );
-    let two = contract(
-        "two",
-        &[("contract.yaml", "contract: two\nversion: '2.1'\n")],
-    );
+fn every_problem_is_shown_at_once() {
+    let types = "Image: { fields: { size: Pixels, format: Fromat } }\n";
+    let folder = folder("problems", &[HEADER, ("images/types/Image.yaml", types)]);
 
-    assert_eq!(listing_of(&[&two, &one]), "two 2.1\none 1.0\n");
+    assert_eq!(
+        refusal_of(&[&folder]),
+        "error: images: Image.size: there is no type `Pixels`\n\
+         error: images: Image.format: there is no type `Fromat`\n"
+    );
 }
 
 #[test]
@@ -154,7 +169,8 @@ fn a_mistake_is_shown_with_its_file() {
         "errors.yaml",
         "types/A.yaml",
     ] {
-        let folder = contract("mistake", &[HEADER, (file, "a: [\n")]);
+        let file = format!("images/{file}");
+        let folder = folder("mistake", &[HEADER, (&file, "a: [\n")]);
 
         let refusal = refusal_of(&[&folder]);
 
@@ -164,11 +180,11 @@ fn a_mistake_is_shown_with_its_file() {
 
 #[test]
 fn a_file_of_another_name_is_refused() {
-    let folder = contract("unknown", &[HEADER, ("operation.yaml", "")]);
+    let folder = folder("unknown", &[HEADER, ("images/operation.yaml", "")]);
 
     assert_eq!(
         refusal_of(&[&folder]),
-        format!("error: {folder}/operation.yaml: a contract has no file of this name\n")
+        format!("error: {folder}/images/operation.yaml: a contract has no file of this name\n")
     );
 }
 
@@ -176,28 +192,37 @@ fn a_file_of_another_name_is_refused() {
 fn a_type_in_two_files_is_refused() {
     let files = [
         HEADER,
-        ("types/ImageDto.yaml", "Format: uuid\n"),
-        ("types/shared.yaml", "Format: string\n"),
+        ("images/types/ImageDto.yaml", "Format: uuid\n"),
+        ("images/types/shared.yaml", "Format: string\n"),
     ];
-    let folder = contract("twice", &files);
+    let folder = folder("twice", &files);
 
     assert_eq!(
         refusal_of(&[&folder]),
-        format!("error: {folder}/types/shared.yaml: another file already has a type `Format`\n")
+        format!(
+            "error: {folder}/images/types/shared.yaml: another file already has a type `Format`\n"
+        )
     );
 }
 
 #[test]
-fn a_missing_contract_is_named() {
+fn a_folder_has_the_name_of_its_contract() {
+    let folder = folder("renamed", &[("pictures/contract.yaml", HEADER.1)]);
+
+    assert_eq!(
+        refusal_of(&[&folder]),
+        format!("error: {folder}/pictures: the contract in it is named `images`\n")
+    );
+}
+
+#[test]
+fn a_missing_folder_is_named() {
     let refusal = refusal_of(&["nowhere"]);
 
-    assert!(
-        refusal.starts_with("error: nowhere/contract.yaml: "),
-        "{refusal}"
-    );
+    assert!(refusal.starts_with("error: nowhere: "), "{refusal}");
 }
 
 #[test]
 fn a_call_without_a_folder_says_what_is_missing() {
-    assert_eq!(refusal_of(&[]), "error: name the folder of a contract\n");
+    assert_eq!(refusal_of(&[]), "error: name the folder of the contracts\n");
 }
