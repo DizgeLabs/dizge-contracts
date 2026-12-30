@@ -4,10 +4,10 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
-const CONTRACTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts");
-const HEADER: (&str, &str) = ("images/contract.yaml", "contract: images\nversion: '1.0'\n");
+pub const CONTRACTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts");
+pub const HEADER: (&str, &str) = ("images/contract.yaml", "contract: images\nversion: '1.0'\n");
 
-fn run(arguments: &[&str]) -> Output {
+pub fn run(arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_dizge-contracts-generator"))
         .args(arguments)
         .output()
@@ -23,7 +23,7 @@ fn listing_of(folder: &str) -> String {
 }
 
 /// Fails unless the program ended with an error and wrote nothing to stdout.
-fn refusal_of(arguments: &[&str]) -> String {
+pub fn refusal_of(arguments: &[&str]) -> String {
     let output = run(arguments);
 
     assert_eq!(output.status.code(), Some(1));
@@ -32,9 +32,10 @@ fn refusal_of(arguments: &[&str]) -> String {
 }
 
 /// Writes the files to a folder of their own. Each test gives another name.
-fn folder(name: &str, files: &[(&str, &str)]) -> String {
+pub fn folder(name: &str, files: &[(&str, &str)]) -> String {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).expect("the folder is writable");
     for (file, yaml) in files {
         let path = folder.join(file);
         let parent = path.parent().expect("a file is in a folder");

@@ -4,7 +4,7 @@ use regex::Regex;
 use serde_json::Value;
 
 use super::Check;
-use crate::base::{base_of, find};
+use crate::base::base_of;
 use crate::definition::{Choices, Definition};
 
 const SHORTHANDS: [&str; 8] = ["\\d", "\\D", "\\w", "\\W", "\\s", "\\S", "\\b", "\\B"];
@@ -178,7 +178,7 @@ impl Check<'_> {
 
     fn schema_ref(&mut self, place: &str, target: &str) {
         let name = target.strip_prefix("#/$defs/");
-        if name.is_none_or(|name| find(self.contracts, self.contract, name).is_none()) {
+        if name.is_none_or(|name| !self.contract.types.contains_key(name)) {
             self.report(place, &format!("`$ref: {target}` leads to no type"));
         }
     }

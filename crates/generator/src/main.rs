@@ -1,15 +1,17 @@
-//! Checks the contracts in a folder and lists what they hold.
+//! Checks the contracts in a folder, then lists them or writes their JSON Schemas.
 
-use std::env;
 use std::error::Error;
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
+use std::{env, fs};
 
-use dizge_contracts_generator::{Choices, Contract, Definition, problems_of, read_contracts};
+use dizge_contracts_generator::{
+    Choices, Contract, Contracts, Definition, problems_of, read_contracts,
+};
 
 fn main() -> ExitCode {
-    match list() {
+    match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             let _ = writeln!(io::stderr(), "{error}");
@@ -17,16 +19,35 @@ fn main() -> ExitCode {
         }
     }
 }
-fn list() -> Result<(), Box<dyn Error>> {
-    let folder = env::args()
-        .nth(1)
+
+/// Lists the contracts, or writes their JSON Schemas to a second folder.
+fn run() -> Result<(), Box<dyn Error>> {
+    let mut folders = env::args().skip(1);
+    let folder = folders
+        .next()
         .ok_or("error: name the folder of the contracts")?;
     let contracts = read_contracts(Path::new(&folder))?;
     let problems = problems_of(&contracts);
     if !problems.is_empty() {
         return Err(problems.join("\n").into());
     }
+    match folders.next() {
+        Some(folder) => write_schemas(Path::new(&folder), &contracts)?,
+        None => list(&contracts)?,
+    }
+    Ok(())
+}
 
+fn write_schemas(folder: &Path, contracts: &Contracts) -> Result<(), String> {
+    for contract in contracts.values() {
+        let path = folder.join(format!("{}.json", contract.name));
+        let schema = format!("{:#}\n", contract.json_schema());
+        fs::write(&path, schema).map_err(|error| format!("error: {}: {error}", path.display()))?;
+    }
+    Ok(())
+}
+
+fn list(contracts: &Contracts) -> io::Result<()> {
     let mut output = io::stdout().lock();
     for contract in contracts.values() {
         write_summary(&mut output, contract)?;

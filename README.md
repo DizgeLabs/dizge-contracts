@@ -3,9 +3,9 @@
 The shapes dizge services exchange: HTTP bodies, operations, events and error codes. The files are
 YAML, the wire is JSON.
 
-**Status:** there is no contract yet, they are added one by one. The generator reads the contracts
-and checks them. It generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md) lists what the
-tool has to get right.
+**Status:** there is no contract yet, they are added one by one. The generator checks the contracts
+and writes their JSON Schemas. It generates no types yet. [docs/hard-cases.md](docs/hard-cases.md)
+lists what the tool has to get right.
 
 ## Layout
 
@@ -88,7 +88,8 @@ A rule for several values names them together: `queued, running:`. Every value o
 the table, with `{}` when it has no rule. A rule only narrows what the field holds.
 
 `atMostOne: [cursor, offset]` lets one of the fields have a value, not both. `schema` takes plain
-JSON Schema, for the few types this notation cannot say.
+JSON Schema, for the few types this notation cannot say. `$ref: "#/$defs/Name"` in it names a type
+of the same contract.
 
 ### Types of another contract
 
@@ -119,12 +120,21 @@ the field that says what the event is about.
 
 `errors.yaml` lists the error codes under their HTTP status, written like the values of an `enum`.
 
+## JSON Schema
+
+`schemas/` has a JSON Schema for each contract. It checks what a type of Rust or TypeScript cannot:
+patterns, limits and the rules between fields. The files are generated, so change the YAML instead.
+
+Each type is under `$defs`. A type of another contract stays in the file of that contract, as in
+`text-search.json#/$defs/SearchRequest`, so give a validator every file.
+
 ## Development
 
 ```bash
-cargo run -- contracts   # check the contracts and list what they hold
-task check               # before a push
-task test                # every test
+cargo run -- contracts           # check the contracts and list what they hold
+cargo run -- contracts schemas   # check them and write their JSON Schemas
+task check                       # before a push
+task test                        # every test
 ```
 
 The generator is in `crates/generator`.

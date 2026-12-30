@@ -265,6 +265,18 @@ fn a_ref_in_a_schema_names_a_type() {
 }
 
 #[test]
+fn a_ref_in_a_schema_stays_in_its_contract() {
+    let types = r##"A: { schema: { $ref: "#/$defs/Size" } }"##;
+    let images = contract("images", &[("use", "disks: [Size]"), ("types", types)]);
+    let disks = contract("disks", &[("types", "Size: integer")]);
+
+    assert_eq!(
+        problems_in(vec![images, disks]),
+        ["error: images: A: `$ref: #/$defs/Size` leads to no type"]
+    );
+}
+
+#[test]
 fn a_query_has_fields() {
     let types = "Page: { fields: {} }\nFirst: Page\nOrder: { enum: [asc] }\nPages: 'Page[]'";
     let problems_of_query = |query| {
