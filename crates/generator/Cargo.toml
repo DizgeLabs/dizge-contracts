@@ -10,6 +10,7 @@ publish.workspace = true
 indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }
+serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 
 [lints]

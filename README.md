@@ -3,9 +3,9 @@
 The shapes dizge services exchange: HTTP bodies, operations, events and error codes. The files are
 YAML, the wire is JSON.
 
-**Status:** there is no contract yet, they are added one by one. The generator reads one file of
-objects so far, and generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md) lists what the
-tool has to get right.
+**Status:** there is no contract yet, they are added one by one. The generator reads the type files
+so far, and generates nothing yet. [docs/hard-cases.md](docs/hard-cases.md) lists what the tool has
+to get right.
 
 ## Layout
 
@@ -49,7 +49,7 @@ A field that is not listed is refused, unless the type says `open: true`.
 
 A field or a type that needs more than its name is a map: `type`, `doc`, `enum`, `pattern`, `min`,
 `max`, `minLength`, `maxLength`, `minItems`, `maxItems`, `notBlank`. Write `doc` only when it says
-something the name does not.
+something the name does not. `enum` is a list of values, or a map from each value to its doc.
 
 A pattern has examples beside it, because a wrong pattern gives wrong code in every language:
 
@@ -71,6 +71,8 @@ when:
     queued:    { startedAt: null,      finishedAt: null }
     succeeded: { startedAt: timestamp, finishedAt: timestamp }
 ```
+
+A rule for several values names them together: `queued, running:`.
 
 `atMostOne: [cursor, offset]` lets one of the fields have a value, not both. `schema` takes plain
 JSON Schema, for the few types this notation cannot say.
@@ -99,9 +101,9 @@ request.
 ## Development
 
 ```bash
-cargo run -- contracts/images/types/PageParams.yaml   # list the types of a file
-task check                                                # before a push
-task test                                                 # every test
+cargo run -- contracts/*/types/*.yaml   # list every type
+task check                              # before a push
+task test                               # every test
 ```
 
 The generator is in `crates/generator`.
