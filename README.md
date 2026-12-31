@@ -188,5 +188,8 @@ task typescript            # check and test the TypeScript packages
 pnpm install               # after a contract is added, or uses another one
 ```
 
-The generator is in `crates/generator`. Cargo reads every `Cargo.toml` before it runs, so a broken
-one in `crates/contracts` stops the generator too. `git restore crates/contracts` brings it back.
+The generator is in `crates/generator`. Its `templates` folder has the code that is the same in every
+package, `src` writes the rest.
+
+Cargo reads every `Cargo.toml` before it runs, so a broken one in `crates/contracts` stops the
+generator too. `git restore crates/contracts` brings it back.

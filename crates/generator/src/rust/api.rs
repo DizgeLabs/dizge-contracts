@@ -7,19 +7,8 @@ use crate::contract::{Contract, Event};
 use crate::definition::Choices;
 use crate::operation::Http;
 
-const OPERATION: &str = "#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Operation {
-    pub method: &'static str,
-    /// It starts at the base URL of the service.
-    pub path: &'static str,
-}";
-
-const ERROR_CODE: &str = "#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ErrorCode {
-    pub code: &'static str,
-    /// The HTTP status of the answer.
-    pub status: u16,
-}";
+const OPERATION: &str = include_str!("../../templates/rust/operation.rs");
+const ERROR_CODE: &str = include_str!("../../templates/rust/error_code.rs");
 
 impl Contract {
     pub(super) fn rust_operations(&self) -> Vec<String> {

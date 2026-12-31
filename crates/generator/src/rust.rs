@@ -15,6 +15,9 @@ const KEYWORDS: &str = "Self abstract as async await become box break const cont
     priv pub ref return self static struct super trait true try type typeof unsafe unsized use \
     virtual where while yield";
 
+/// The `Cargo.toml` of a package, with a gap for each name in braces.
+const MANIFEST: &str = include_str!("../templates/rust/manifest.toml");
+
 /// The fields that an open object has besides its own.
 const REST: [&str; 2] = [
     "#[serde(flatten)]",
@@ -33,27 +36,11 @@ impl Contract {
         }
 
         let Contract { name, version, .. } = self;
-        let package = package(name);
-        format!(
-            r#"# Generated from contracts/{name}. Do not edit.
-
-[package]
-name = "{package}"
-version = "{version}"
-description = "The types of the contract {name}"
-edition.workspace = true
-rust-version.workspace = true
-publish.workspace = true
-
-[dependencies]
-{dependencies}jsonschema = {{ version = "0.68", default-features = false }}
-serde = {{ version = "1", features = ["derive"] }}
-serde_json = "1"
-
-[lints]
-workspace = true
-"#
-        )
+        MANIFEST
+            .replace("{name}", name)
+            .replace("{package}", &package(name))
+            .replace("{version}", &version.to_string())
+            .replace("{dependencies}\n", &dependencies)
     }
 
     /// The `lib.rs` of the package.
