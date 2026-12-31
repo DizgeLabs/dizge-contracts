@@ -29,7 +29,8 @@ All parts are in one package, `dizge-contracts-lib`. It is for Rust only, so a w
   `dizge-contracts-lib` in place of `dizge-contracts-images`.
 - **The part is not in the path of a type.** It is `dizge_contracts_lib::HealthReport`, without `health`.
 - **All parts have one version.** A new version may be about a part that you do not use. Then nothing
-  changes for you.
+  changes for you. [Releases](https://github.com/DizgeLabs/dizge-contracts/releases?q=dizge-contracts-lib)
+  says what changed in each version.
 
 ---
 
