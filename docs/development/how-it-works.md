@@ -113,7 +113,9 @@ have.
 
 All of these are *planned*. Each gets a notation when the first contract needs it.
 
-- The JSON around an answer, such as the number of the next page, and around the data of an event
+- An operation that names the JSON around its answer, such as the `PagedResponse` of
+  [`lib`](../contracts/lib/http.md), and the JSON around a whole list or a cursor
+- The JSON around the data of an event
 - What a part of a path looks like, such as `{imageId}`
 - Calls that do not send or answer JSON: uploads, downloads, an empty answer
 - An object whose keys are not known, with a rule for the keys

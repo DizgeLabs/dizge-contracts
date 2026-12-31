@@ -43,9 +43,12 @@ Write the name like `listImages`, starting with a small letter. It becomes a nam
 | `page of ImageDto` | Some of them, as a page with a number |
 | `cursor of ImageDto` | Some of them, and a text, the cursor, to ask for the ones that follow |
 
-**The JSON around the images is not described yet** (*planned*), such as where the number of the page is.
-These words are only a note for people, and the generated code has them in a comment. Until then, the two
-sides agree on that JSON themselves, and the packages only check each `ImageDto` in it.
+**The words around `ImageDto` are only a note for people.** The generated code has them in a comment, and the
+package checks an `ImageDto`, not the JSON around it, such as where the number of the page is.
+
+For one value and for a page, that JSON is the same in all services. The contract `lib` describes it:
+[What a service answers](contracts/lib/http.md). For `list of` and `cursor of`, the two sides agree on it
+themselves until it is described too (*planned*).
 
 ## Events
 
@@ -96,7 +99,7 @@ explanation.
 caller always needs an answer to "some other error".
 
 The JSON that carries the code is the same for all services, so it is described once:
-[The answer when a request fails](contracts/lib/http.md).
+[An error](contracts/lib/http.md#an-error).
 
 ---
 

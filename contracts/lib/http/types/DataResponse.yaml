@@ -1,0 +1,5 @@
+DataResponse:
+  doc: The answer to a request for one value.
+  of: T
+  fields:
+    data: T

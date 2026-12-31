@@ -1,0 +1,13 @@
+PagedResponse:
+  doc: The answer to a request for a list. It holds one page of it.
+  of: T
+  fields:
+    data: { type: "T[]", doc: The values on this page. }
+    page: PageInfo
+
+PageInfo:
+  fields:
+    number: { type: integer, min: 1, doc: Which page this is. The first one is 1. }
+    size: { type: integer, min: 1, doc: How many values a page has at most. }
+    total: { type: integer, min: 0, doc: How many values the whole list has. }
+    totalPages: { type: integer, min: 0, doc: How many pages there are. It is 0 when the list is empty. }

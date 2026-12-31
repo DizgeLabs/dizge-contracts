@@ -162,7 +162,7 @@ some other error
 ```
 
 The comment of an operation says what it answers. For `page of ImageDto`,
-[the JSON around the images](operations-events-and-errors.md#what-an-answer-holds) is not described yet.
+[the JSON around the images](operations-events-and-errors.md#what-an-answer-holds) is not in this package.
 
 ## What the types look like
 
