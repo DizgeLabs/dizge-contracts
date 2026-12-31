@@ -102,6 +102,22 @@ fn a_folder_that_is_not_a_repository_stays_empty() {
 }
 
 #[test]
+fn only_a_package_for_crates_io_has_a_readme_and_the_license() {
+    for (publish, expected) in [("", true), ("publish: false\n", false)] {
+        let root = repository("publish");
+        let header = format!("{}{publish}", HEADER.1);
+        let contracts = folder("publish-contracts", &[("images/contract.yaml", &header)]);
+
+        let output = run(&[&contracts, &root]);
+
+        assert!(output.status.success());
+        let package = Path::new(&root).join("crates/contracts/images");
+        let written = ["README.md", "LICENSE"].map(|file| package.join(file).exists());
+        assert_eq!(written, [expected; 2], "{publish}");
+    }
+}
+
+#[test]
 fn a_contract_has_a_package_for_each_of_its_languages() {
     let packages = [
         "crates/contracts/images/Cargo.toml",

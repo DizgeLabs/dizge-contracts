@@ -1,4 +1,6 @@
-//! Generated from contracts/sample-images. Do not edit.
+// Generated from contracts/sample-images. Do not edit.
+
+//! Made up for the tests and the pages in `docs`. It has every part of the notation.
 
 #![allow(clippy::all, clippy::pedantic, rustdoc::all)]
 

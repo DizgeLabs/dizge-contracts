@@ -3,11 +3,12 @@
 [package]
 name = "dizge-contracts-sample-images"
 version = "0.0.1"
-description = "The types of the contract sample-images"
+description = "Made up for the tests and the pages in `docs`. It has every part of the notation."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+publish = false
 
 [dependencies]
 dizge-contracts-sample-text-search = { path = "../sample-text-search", version = "0.0.1" }

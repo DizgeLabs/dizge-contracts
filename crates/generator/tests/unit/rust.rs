@@ -52,7 +52,9 @@ image.resized: { data: ResizedData, subject: imageId, doc: Not cut., fields: { i
 
     assert_eq!(
         rust_types(&[("types", types), ("events", events)]),
-        r#"//! Generated from contracts/big-images. Do not edit.
+        r#"// Generated from contracts/big-images. Do not edit.
+
+//! The types of the contract big-images
 
 #![allow(clippy::all, clippy::pedantic, rustdoc::all)]
 
@@ -208,7 +210,7 @@ description = "The types of the contract big-images"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
 
 [dependencies]
 dizge-contracts-paint = { path = "../paint", version = "2.3.4" }
@@ -220,6 +222,40 @@ serde_json = "1"
 workspace = true
 "#
     );
+}
+
+#[test]
+fn a_contract_may_stay_off_crates_io() {
+    let mut images = contract("images", &[]);
+    let contracts = Contracts::new();
+    assert!(!images.rust_manifest(&contracts).contains("publish"));
+
+    images.publish = false;
+    let manifest = images.rust_manifest(&contracts);
+    assert!(manifest.contains("repository.workspace = true\npublish = false\n\n[dep"));
+}
+
+#[test]
+fn a_package_is_introduced_with_the_doc_of_its_contract() {
+    let mut images = contract("images", &[]);
+    images.doc = Some("Images, and their \"sizes\".\n\nIn two lines.\n".to_owned());
+
+    let manifest = images.rust_manifest(&Contracts::new());
+    let description = r#"description = "Images, and their \"sizes\".\n\nIn two lines.""#;
+    assert!(manifest.contains(description), "{manifest}");
+
+    let code = images.rust_types();
+    let intro = "\n\n//! Images, and their \"sizes\".\n//!\n//! In two lines.\n\n#![allow";
+    assert!(code.contains(intro), "{code}");
+
+    let readme = images.rust_readme();
+    let intro = "\n# dizge-contracts-images\n\nImages, and their \"sizes\".\n\nIn two lines.\n\n";
+    assert!(readme.contains(intro), "{readme}");
+    assert!(
+        readme.contains("/docs/contracts/images/README.md)"),
+        "{readme}"
+    );
+    assert!(!readme.contains('{'), "{readme}");
 }
 
 /// What a `read.rs` has after the part that is the same in every package.

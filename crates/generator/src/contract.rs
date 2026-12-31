@@ -25,6 +25,10 @@ pub struct Contract {
     /// Each of them gets a package.
     pub languages: BTreeSet<Language>,
 
+    /// Whether the Rust package may go to crates.io.
+    #[serde(default = "yes")]
+    pub publish: bool,
+
     /// The types it takes from each other contract.
     #[serde(default, rename = "use")]
     pub uses: IndexMap<String, Vec<String>>,
@@ -37,6 +41,10 @@ pub struct Contract {
     pub events: Events,
     #[serde(skip)]
     pub errors: Errors,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Contract {

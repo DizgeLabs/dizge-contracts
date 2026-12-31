@@ -6,6 +6,7 @@ mod read;
 use std::collections::HashSet;
 
 use heck::{ToShoutySnakeCase, ToSnakeCase, ToUpperCamelCase};
+use serde_json::Value;
 
 use crate::contract::{Contract, Contracts};
 use crate::definition::{Choices, Definition, FieldName, Fields, Tag};
@@ -18,6 +19,9 @@ const KEYWORDS: &str = "Self abstract as async await become box break const cont
 
 /// The `Cargo.toml` of a package, with a gap for each name in braces.
 const MANIFEST: &str = include_str!("../templates/rust/manifest.toml");
+
+/// The page of a package on crates.io.
+const README: &str = include_str!("../templates/rust/readme.md");
 
 /// The fields that an open object has besides its own.
 const REST: [&str; 2] = [
@@ -40,22 +44,50 @@ impl Contract {
         }
 
         let Contract { name, version, .. } = self;
+        let publish = if self.publish {
+            ""
+        } else {
+            "publish = false\n"
+        };
         MANIFEST
             .replace("{name}", name)
             .replace("{package}", &package(name))
             .replace("{version}", &version.to_string())
+            .replace("{description}", &Value::from(self.summary()).to_string())
+            .replace("{publish}\n", publish)
             .replace("{dependencies}\n", &dependencies)
+    }
+
+    /// The `README.md` of the package. Its links work outside of the repository.
+    #[must_use]
+    pub fn rust_readme(&self) -> String {
+        README
+            .replace("{name}", &self.name)
+            .replace("{package}", &package(&self.name))
+            .replace("{doc}", &self.summary())
+    }
+
+    /// The `doc`, or a sentence in its place.
+    fn summary(&self) -> String {
+        let doc = self.doc.as_deref().map(|doc| doc.trim_end().to_owned());
+        doc.unwrap_or_else(|| format!("The types of the contract {}", self.name))
     }
 
     /// The `lib.rs` of the package.
     #[must_use]
     pub fn rust_types(&self) -> String {
-        let mut code = vec![
-            format!("//! Generated from contracts/{}. Do not edit.", self.name),
+        let mut code = vec![format!(
+            "// Generated from contracts/{}. Do not edit.\n",
+            self.name
+        )];
+        let summary = self.summary();
+        let lines = summary.lines().map(|line| format!("//! {line}"));
+        code.extend(lines.map(|line| line.trim_end().to_owned()));
+        code.extend([
             String::new(),
             "#![allow(clippy::all, clippy::pedantic, rustdoc::all)]".to_owned(),
             "\nmod read;\n\npub use read::schemas;".to_owned(),
-        ];
+        ]);
         for (name, definition) in &self.types {
             code.push(String::new());
             code.extend(docs(definition.doc.as_deref()));

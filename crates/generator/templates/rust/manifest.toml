@@ -3,11 +3,12 @@
 [package]
 name = "{package}"
 version = "{version}"
-description = "The types of the contract {name}"
+description = {description}
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+{publish}
 
 [dependencies]
 {dependencies}

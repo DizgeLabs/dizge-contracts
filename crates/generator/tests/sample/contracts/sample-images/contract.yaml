@@ -1,6 +1,7 @@
 contract: sample-images
 version: "0.0.1"
 languages: [rust, typescript]
+publish: false
 doc: Made up for the tests and the pages in `docs`. It has every part of the notation.
 
 use:

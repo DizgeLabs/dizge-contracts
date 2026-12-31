@@ -1,4 +1,6 @@
-//! Generated from contracts/sample-text-search. Do not edit.
+// Generated from contracts/sample-text-search. Do not edit.
+
+//! Made up for the tests. `sample-images` takes its types from here.
 
 #![allow(clippy::all, clippy::pedantic, rustdoc::all)]
 

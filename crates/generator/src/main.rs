@@ -10,6 +10,9 @@ use dizge_contracts_generator::{
     Choices, Contract, Contracts, Definition, Language, problems_of, read_contracts,
 };
 
+/// Every published package carries the license.
+const LICENSE: &str = include_str!("../../../LICENSE");
+
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -66,6 +69,10 @@ fn write_rust(
     write_file(&sources.join("lib.rs"), &contract.rust_types())?;
     write_file(&sources.join("read.rs"), &contract.rust_reader())?;
     write_file(&sources.join("schema.json"), schema)?;
+    if contract.publish {
+        write_file(&package.join("README.md"), &contract.rust_readme())?;
+        write_file(&package.join("LICENSE"), LICENSE)?;
+    }
     write_file(
         &package.join("Cargo.toml"),
         &contract.rust_manifest(contracts),

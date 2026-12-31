@@ -69,7 +69,8 @@ languages: [rust, typescript]
 | `contract` | The name of the service or library, in small letters with hyphens, such as `text-search`. The folder has the same name. |
 | `version` | Three numbers, in quotes. Start with `"0.0.1"`. [Change a contract](change-a-contract.md) says when to raise it. |
 | `languages` | Who gets a package: `[rust, typescript]`, only one of them, or `[]` for none. The JSON Schema is always written. |
-| `doc` | Optional: one sentence about the contract. |
+| `doc` | Optional: one sentence about the contract. It is also what crates.io shows about the package. |
+| `publish` | Optional: `false` keeps the Rust package off crates.io. Without it, the package [may be released](development/release-a-package.md). |
 | `use` | Optional: [types that come from another contract](use-another-contract.md). |
 
 ## Check and generate

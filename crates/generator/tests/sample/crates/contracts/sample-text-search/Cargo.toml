@@ -3,11 +3,12 @@
 [package]
 name = "dizge-contracts-sample-text-search"
 version = "0.0.1"
-description = "The types of the contract sample-text-search"
+description = "Made up for the tests. `sample-images` takes its types from here."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+publish = false
 
 [dependencies]
 jsonschema = { version = "0.68", default-features = false }

@@ -29,6 +29,7 @@ impl Parts {
             version: _,
             doc,
             languages,
+            publish,
             uses,
             types,
             operations,
@@ -39,6 +40,7 @@ impl Parts {
             ("doc of a contract", doc.is_some()),
             ("rust", languages.contains(&Language::Rust)),
             ("typescript", languages.contains(&Language::TypeScript)),
+            ("publish: false", !publish),
             ("use", !uses.is_empty()),
         ]);
         for definition in types.values() {

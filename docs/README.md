@@ -32,6 +32,7 @@ Each contract also has pages of its own. They say what it is for and show its JS
 ## You change the program
 
 - [How it works](development/how-it-works.md)
+- [Release a package](development/release-a-package.md)
 
 ## Look something up
 
@@ -56,7 +57,7 @@ Each contract also has pages of its own. They say what it is for and show its JS
 | `http`, `query`, `body`, `returns` | One call of the HTTP API | [Operations](operations-events-and-errors.md#operations) |
 | `list of`, `page of`, `cursor of` | The answer holds several | [What an answer holds](operations-events-and-errors.md#what-an-answer-holds) |
 | `data`, `subject` | What an event carries; what it is about | [Events](operations-events-and-errors.md#events) |
-| `version`, `languages` | The version of the contract; who gets a package | [contract.yaml](write-a-contract.md#contractyaml) |
+| `version`, `languages`, `publish` | The version of the contract; who gets a package; whether it may be released | [contract.yaml](write-a-contract.md#contractyaml) |
 | `use` | Types that come from another contract | [Use the types of another contract](use-another-contract.md) |
 
 Is it an error message of the program? The common ones are in
