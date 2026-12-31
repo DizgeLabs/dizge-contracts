@@ -208,6 +208,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dizge-contracts-pages"
+version = "0.0.1"
+dependencies = [
+ "dizge-contracts-sample-images",
+ "serde_json",
+]
+
+[[package]]
 name = "dizge-contracts-sample-images"
 version = "0.0.1"
 dependencies = [

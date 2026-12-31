@@ -11,7 +11,7 @@ const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 /// The text of every file under the folder, by its path. The folder of a language that no contract
 /// names does not exist.
-fn files_in(folder: &Path) -> BTreeMap<String, String> {
+pub fn files_in(folder: &Path) -> BTreeMap<String, String> {
     let mut files = BTreeMap::new();
     let mut folders = Vec::new();
     if folder.exists() {

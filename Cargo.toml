@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/generator",
+    "crates/generator/tests/pages",
     "crates/contracts/*",
     "crates/generator/tests/sample/crates/contracts/*",
 ]

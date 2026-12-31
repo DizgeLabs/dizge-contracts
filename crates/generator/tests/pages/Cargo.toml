@@ -1,0 +1,19 @@
+[package]
+name = "dizge-contracts-pages"
+version = "0.0.1"
+description = "Compiles and runs the Rust examples of the pages"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "lib.rs"
+
+[dev-dependencies]
+# The pages use the name that a contract without `sample-` would have.
+dizge-contracts-images = { package = "dizge-contracts-sample-images", path = "../sample/crates/contracts/sample-images", version = "0.0.1" }
+serde_json = "1"
+
+[lints]
+workspace = true
