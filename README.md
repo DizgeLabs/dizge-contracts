@@ -4,9 +4,8 @@ The shapes dizge services exchange: HTTP bodies, operations, events and error co
 YAML, the wire is JSON.
 
 **Status:** there is no contract yet, they are added one by one. The generator checks the contracts
-and generates their JSON Schemas and their types in Rust and TypeScript. Operations, events and
-error codes come next. [docs/hard-cases.md](docs/hard-cases.md) lists what the tool has to get
-right.
+and generates their JSON Schemas and their types, operations, events and error codes in Rust and
+TypeScript. [docs/hard-cases.md](docs/hard-cases.md) lists what the tool has to get right.
 
 ## Layout
 
@@ -112,14 +111,15 @@ listImages:
 ```
 
 `returns` is a type, or `list of`, `page of` or `cursor of` a type. `body` is the type of the
-request.
+request. Write the name of an operation like `listImages`, it is a name in the code too.
 
 ## Events and errors
 
 `events.yaml` names each event. `data` is the name of the type that `fields` describes, `subject`
-the field that says what the event is about.
+the field that says what the event is about. It is a text that is always there.
 
 `errors.yaml` lists the error codes under their HTTP status, written like the values of an `enum`.
+The list is open: a service may answer a code that is not in it.
 
 ## Languages
 
@@ -157,6 +157,9 @@ A package has the `version` of its `contract.yaml`, so that has three numbers.
   absent, `Some(None)` is null.
 - An `enum` written in a field is named after both, such as `ImageDtoFormat`.
 - A word that Rust keeps for itself ends with `_`: `type` is `type_`.
+- `operations::GET_IMAGE` has the `method` and the `path` of an operation, `errors::IMAGE_NOT_FOUND`
+  the `code` and the `status` of an error.
+- `ImageResizedData::TYPE` is the `type` of the event with this data, and `subject()` its subject.
 
 ## TypeScript
 
@@ -169,6 +172,9 @@ generated too, except their `tests/`.
   problem.
 - `uuid` and `timestamp` are a `string`. `new Date()` would drop digits of a timestamp.
 - An `enum` is a union of its values. One in a field is named after both, such as `ImageDtoFormat`.
+- `operations.getImage` has the `method` and the `path` of an operation, and
+  `errors.IMAGE_NOT_FOUND` is its status.
+- `events["images.image.resized"](data)` reads the data of an event.
 - `schemas` has the JSON Schemas, by file name.
 
 ## Development

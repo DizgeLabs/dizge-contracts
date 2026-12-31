@@ -1,5 +1,6 @@
 //! The TypeScript package of a contract.
 
+mod api;
 mod read;
 
 use indexmap::IndexMap;
@@ -66,6 +67,7 @@ impl Contract {
                 "export function read{name}(value: unknown): {name};"
             ));
         }
+        code.extend(self.typescript_api(true));
         code.push(
             "\n/** The JSON Schema of this contract and of each one it uses, by file name. */"
                 .to_owned(),

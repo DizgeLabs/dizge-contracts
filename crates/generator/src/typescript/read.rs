@@ -55,6 +55,7 @@ impl Contract {
         for name in self.type_names() {
             code.push(format!("export const read{name} = reader({name:?});"));
         }
+        code.extend(self.typescript_api(false));
         code.push(String::new());
         code.join("\n")
     }

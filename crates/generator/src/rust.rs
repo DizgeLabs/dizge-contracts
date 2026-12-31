@@ -1,5 +1,6 @@
 //! The Rust package of a contract.
 
+mod api;
 mod read;
 
 use heck::{ToSnakeCase, ToUpperCamelCase};
@@ -75,10 +76,14 @@ workspace = true
                 code.push(format!("pub type {name} = {};", self.rust_type(definition)));
             }
         }
-        for event in self.events.values() {
+        for (name, event) in &self.events {
             code.push(String::new());
+            code.extend(docs(event.doc.as_deref()));
             code.extend(self.rust_struct(&event.data, &event.fields, false));
+            code.push(api::event(name, event));
         }
+        code.extend(self.rust_operations());
+        code.extend(self.rust_errors());
         code.push(String::new());
         code.join("\n")
     }
@@ -195,8 +200,18 @@ pub(crate) fn block(start: &str, lines: &[String]) -> Vec<String> {
         return vec![format!("{start} {{}}")];
     }
     let mut code = vec![format!("{start} {{")];
-    code.extend(lines.iter().map(|line| format!("    {line}")));
+    let lines = lines.iter().map(|line| format!("    {line}"));
+    code.extend(lines.map(|line| line.trim_end().to_owned()));
     code.push("}".to_owned());
+    code
+}
+
+/// A block with the `;` that ends a constant.
+pub(crate) fn constant(start: &str, lines: &[String]) -> Vec<String> {
+    let mut code = block(start, lines);
+    if let Some(end) = code.last_mut() {
+        end.push(';');
+    }
     code
 }
 

@@ -83,6 +83,10 @@ impl Check<'_> {
     fn operations(&mut self) {
         let mut seen = HashSet::new();
         for (name, operation) in &self.contract.operations {
+            let small = name.starts_with(|c: char| c.is_ascii_lowercase());
+            if !small || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
+                self.report(name, "write the name like `listImages`");
+            }
             for type_ref in operation.query.iter().chain(&operation.body) {
                 self.reference(name, &type_ref.name);
             }
@@ -113,10 +117,13 @@ impl Check<'_> {
             if self.is_type(&event.data) || !seen.insert(&event.data) {
                 self.report(name, &format!("there is another type `{}`", event.data));
             }
-            let mut fields = event.fields.keys();
-            if !fields.any(|field| field.name == event.subject && !field.optional) {
-                let problem = format!("no field `{}` that is always there", event.subject);
-                self.report(name, &problem);
+            let mut fields = event.fields.iter();
+            let subject = fields.find(|(field, _)| field.name == event.subject && !field.optional);
+            if !subject.is_some_and(|(_, definition)| self.is_text(definition)) {
+                self.report(
+                    name,
+                    "`subject` needs a field with text that is always there",
+                );
             }
             self.fields(name, &event.fields);
         }
@@ -126,6 +133,12 @@ impl Check<'_> {
         let mut seen = HashSet::new();
         for (status, Choices(codes)) in &self.contract.errors {
             for code in codes.keys() {
+                let allowed = |c: char| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_';
+                let capital = code.starts_with(|c: char| c.is_ascii_uppercase());
+                if !capital || !code.chars().all(allowed) {
+                    let problem = format!("write `{code}` like `IMAGE_NOT_FOUND`");
+                    self.report(&status.to_string(), &problem);
+                }
                 if !seen.insert(code) {
                     let problem = format!("`{code}` is under another status too");
                     self.report(&status.to_string(), &problem);
@@ -169,6 +182,16 @@ impl Check<'_> {
         if !capital || !name.chars().all(|c| c.is_ascii_alphanumeric()) {
             self.report(place, &format!("write `{name}` like `ImageDto`"));
         }
+    }
+
+    /// A type that leads nowhere is a problem of its own.
+    fn is_text(&self, definition: &Definition) -> bool {
+        let Some(type_ref) = &definition.type_ref else {
+            return false;
+        };
+        let text = ["string", "uuid", "timestamp"];
+        let base = base_of(self.contracts, self.contract, type_ref);
+        !type_ref.nullable && base.is_none_or(|base| base.lists == 0 && text.contains(&base.name))
     }
 
     fn is_type(&self, name: &str) -> bool {

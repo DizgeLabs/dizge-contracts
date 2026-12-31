@@ -4,6 +4,20 @@ use dizge_contracts_generator::Contracts;
 
 use crate::check::contract;
 
+pub const OPERATIONS: &str = "
+listImages:
+  http: GET /images
+  query: PageParams
+  returns: page of Image
+  doc: >
+    By name.
+resizeImage: { http: 'POST /images/{imageId}/resize', query: Params, body: Size, returns: Image }
+";
+pub const ERRORS: &str = "
+404: { IMAGE_NOT_FOUND: No such image. }
+409: [IMAGE_LOCKED]
+";
+
 fn rust_types(files: &[(&str, &str)]) -> String {
     contract("big-images", files).rust_types()
 }
@@ -32,7 +46,9 @@ Format:
     webp:
 Filter: { schema: {} }
 ";
-    let events = "image.resized: { data: ResizedData, subject: id, fields: { id: uuid } }";
+    let events = "
+image.resized: { data: ResizedData, subject: imageId, doc: Not cut., fields: { imageId: uuid } }
+";
 
     assert_eq!(
         rust_types(&[("types", types), ("events", events)]),
@@ -72,12 +88,85 @@ pub enum Format {
 
 pub type Filter = serde_json::Value;
 
+/// Not cut.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct ResizedData {
-    pub id: String,
+    #[serde(rename = "imageId")]
+    pub image_id: String,
+}
+
+impl ResizedData {
+    /// The `type` of the event.
+    pub const TYPE: &'static str = "image.resized";
+
+    /// What the event is about.
+    pub fn subject(&self) -> &str {
+        &self.image_id
+    }
 }
 "#
     );
+}
+
+#[test]
+fn operations_and_errors_become_constants() {
+    let code = rust_types(&[("operations", OPERATIONS), ("errors", ERRORS)]);
+    let (_, modules) = code.split_once("schemas;\n").expect("the modules are last");
+
+    assert_eq!(
+        modules,
+        r#"
+pub mod operations {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct Operation {
+        pub method: &'static str,
+        /// It starts at the base URL of the service.
+        pub path: &'static str,
+    }
+
+    /// By name.
+    ///
+    /// `query: PageParams`, `returns: page of Image`
+    pub const LIST_IMAGES: Operation = Operation {
+        method: "GET",
+        path: "/images",
+    };
+
+    /// `query: Params`, `body: Size`, `returns: Image`
+    pub const RESIZE_IMAGE: Operation = Operation {
+        method: "POST",
+        path: "/images/{imageId}/resize",
+    };
+}
+
+pub mod errors {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct ErrorCode {
+        pub code: &'static str,
+        /// The HTTP status of the answer.
+        pub status: u16,
+    }
+
+    /// No such image.
+    pub const IMAGE_NOT_FOUND: ErrorCode = ErrorCode {
+        code: "IMAGE_NOT_FOUND",
+        status: 404,
+    };
+
+    pub const IMAGE_LOCKED: ErrorCode = ErrorCode {
+        code: "IMAGE_LOCKED",
+        status: 409,
+    };
+}
+"#
+    );
+}
+
+#[test]
+fn a_subject_may_have_the_name_of_a_rust_word() {
+    let events = "image.resized: { data: ResizedData, subject: type, fields: { type: string } }";
+
+    assert!(rust_types(&[("events", events)]).contains("        &self.type_\n"));
 }
 
 #[test]

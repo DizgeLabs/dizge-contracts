@@ -3,6 +3,7 @@
 use dizge_contracts_generator::Contract;
 
 use crate::check::contract;
+use crate::rust::{ERRORS, OPERATIONS};
 
 fn images() -> Contract {
     let types = r#"
@@ -22,7 +23,9 @@ Format: { enum: { png: Without loss., webp: } }
 Tags: { open: true, fields: { ratio: number, data: object } }
 Filter: { schema: {} }
 "#;
-    let events = "image.resized: { data: ResizedData, subject: id, fields: { id: uuid } }";
+    let events = "
+image.resized: { data: ResizedData, subject: id, doc: Not cut., fields: { id: uuid } }
+";
     let files = [
         ("use", "paint: [Color]"),
         ("types", types),
@@ -86,6 +89,12 @@ export function readTags(value: unknown): Tags;
 export function readFilter(value: unknown): Filter;
 export function readResizedData(value: unknown): ResizedData;
 
+/** Reads the `data` of an event, by the `type` of the event. */
+export const events: {
+    /** Not cut. */
+    "image.resized": (data: unknown) => ResizedData,
+};
+
 /** The JSON Schema of this contract and of each one it uses, by file name. */
 export const schemas: { [file: string]: object };
 "#
@@ -118,6 +127,59 @@ export const readFormat = reader("Format");
 export const readTags = reader("Tags");
 export const readFilter = reader("Filter");
 export const readResizedData = reader("ResizedData");
+
+export const events = {
+    "image.resized": readResizedData,
+};
+"#
+    );
+}
+
+#[test]
+fn operations_and_errors_become_objects() {
+    let files = [("operations", OPERATIONS), ("errors", ERRORS)];
+    let images = contract("images", &files);
+    let types = images.typescript_types();
+    let code = images.typescript_reader();
+    let (_, types) = types.split_once("problem.\n").expect("the objects follow");
+    let (types, _) = types
+        .split_once("\n/** The JSON")
+        .expect("the schemas are last");
+    let (_, code) = code.rsplit_once("}\n\n").expect("the objects are last");
+
+    assert_eq!(
+        types,
+        r#"
+/** The HTTP API. A `path` starts at the base URL of the service. */
+export const operations: {
+    /** By name.
+     *
+     * `query: PageParams`, `returns: page of Image` */
+    listImages: { method: "GET", path: "/images" },
+    /** `query: Params`, `body: Size`, `returns: Image` */
+    resizeImage: { method: "POST", path: "/images/{imageId}/resize" },
+};
+
+/** The HTTP status of each error code. */
+export const errors: {
+    /** No such image. */
+    IMAGE_NOT_FOUND: 404,
+    IMAGE_LOCKED: 409,
+};
+"#
+    );
+    assert_eq!(
+        code,
+        r#"
+export const operations = {
+    listImages: { method: "GET", path: "/images" },
+    resizeImage: { method: "POST", path: "/images/{imageId}/resize" },
+};
+
+export const errors = {
+    IMAGE_NOT_FOUND: 404,
+    IMAGE_LOCKED: 409,
+};
 "#
     );
 }

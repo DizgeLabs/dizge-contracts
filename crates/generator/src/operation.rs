@@ -20,6 +20,20 @@ pub struct Operation {
     pub doc: Option<String>,
 }
 
+impl Operation {
+    /// The `doc`, then the types that a caller sends and gets.
+    pub(crate) fn summary(&self) -> String {
+        let query = self.query.iter().map(|query| format!("`query: {query}`, "));
+        let body = self.body.iter().map(|body| format!("`body: {body}`, "));
+        let sent: String = query.chain(body).collect();
+        let types = format!("{sent}`returns: {}`", self.returns);
+        match &self.doc {
+            Some(doc) => format!("{}\n\n{types}", doc.trim_end()),
+            None => types,
+        }
+    }
+}
+
 /// Written `GET /images/{imageId}`.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "String")]
@@ -84,16 +98,21 @@ impl TryFrom<String> for Http {
     }
 }
 
+impl fmt::Display for Method {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Get => "GET",
+            Self::Post => "POST",
+            Self::Put => "PUT",
+            Self::Patch => "PATCH",
+            Self::Delete => "DELETE",
+        })
+    }
+}
+
 impl fmt::Display for Http {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let method = match self.method {
-            Method::Get => "GET",
-            Method::Post => "POST",
-            Method::Put => "PUT",
-            Method::Patch => "PATCH",
-            Method::Delete => "DELETE",
-        };
-        write!(f, "{method} {}", self.path)
+        write!(f, "{} {}", self.method, self.path)
     }
 }
 

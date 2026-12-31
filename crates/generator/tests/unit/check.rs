@@ -252,16 +252,65 @@ fn the_data_of_an_event_is_a_new_type() {
 }
 
 #[test]
-fn the_subject_of_an_event_is_a_field_that_is_always_there() {
-    let events = "added: { data: Added, subject: imageId, fields: { id: uuid } }\n\
-                  removed: { data: Removed, subject: id, fields: { id?: uuid } }";
+fn the_subject_of_an_event_is_a_text_that_is_always_there() {
+    let refused = [
+        "{ id: uuid }",
+        "{ of?: uuid }",
+        "{ of: uuid | null }",
+        "{ of: 'uuid[]' }",
+        "{ of: integer }",
+        "{ of: Size }",
+        "{ of: { enum: [small] } }",
+    ];
+    let fine = [
+        "{ of: uuid }",
+        "{ of: string }",
+        "{ of: timestamp }",
+        "{ of: Name }",
+    ];
+    let read = |fields| {
+        let events = format!("resized: {{ data: Data, subject: of, fields: {fields} }}");
+        problems(&[
+            ("types", "Size: integer\nName: string"),
+            ("events", &events),
+        ])
+    };
+
+    for fields in refused {
+        let expected = "resized: `subject` needs a field with text that is always there";
+        assert_eq!(read(fields), [expected], "{fields}");
+    }
+    for fields in fine {
+        assert_eq!(read(fields), NONE, "{fields}");
+    }
+    assert_eq!(
+        read("{ of: Colour }"),
+        ["resized.of: there is no type `Colour`"]
+    );
+}
+
+#[test]
+fn the_name_of_an_operation_is_like_list_images() {
+    let operations = "ListImages: { http: GET /a, returns: uuid }\n\
+                      list-images: { http: GET /b, returns: uuid }\n\
+                      2dImages: { http: GET /c, returns: uuid }\n\
+                      list2dImages: { http: GET /d, returns: uuid }";
 
     assert_eq!(
-        problems(&[("events", events)]),
-        [
-            "added: no field `imageId` that is always there",
-            "removed: no field `id` that is always there",
-        ]
+        problems(&[("operations", operations)]),
+        ["ListImages", "list-images", "2dImages"]
+            .map(|name| format!("{name}: write the name like `listImages`"))
+    );
+}
+
+#[test]
+fn an_error_code_is_like_image_not_found() {
+    let errors = "404: [imageNotFound, IMAGE-GONE, 2D_IMAGE, _IMAGE, IMAGE_2D]";
+
+    assert_eq!(
+        problems(&[("errors", errors)]),
+        ["imageNotFound", "IMAGE-GONE", "2D_IMAGE", "_IMAGE"]
+            .map(|code| format!("404: write `{code}` like `IMAGE_NOT_FOUND`"))
     );
 }
 
