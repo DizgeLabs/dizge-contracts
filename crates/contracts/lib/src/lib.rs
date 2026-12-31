@@ -1,4 +1,6 @@
-//! Generated from contracts/lib. Do not edit.
+// Generated from contracts/lib. Do not edit.
+
+//! The JSON that all services of dizge have in common, such as the report of their health.
 
 #![allow(clippy::all, clippy::pedantic, rustdoc::all)]
 
