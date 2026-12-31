@@ -1,0 +1,4 @@
+contract: lib
+version: "0.0.1"
+languages: [rust]
+doc: The shared parts of a service, such as its health.

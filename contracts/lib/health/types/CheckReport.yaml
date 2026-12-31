@@ -1,0 +1,21 @@
+CheckReport:
+  doc: What one check found, such as the one of the database.
+  fields:
+    name:
+      type: string
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+      valid: [postgres, redis-cache]
+      invalid: [Redis_Cache, redis-, redis cache]
+    scope: HealthScope
+    required: { type: boolean, doc: Whether the service needs what is checked. }
+    status: HealthStatus
+    description: { type: string | null, doc: For people. It has no addresses and no secrets. }
+    durationMs: { type: integer, min: 0 }
+    data: { type: object | null, doc: "Numbers of the check, such as how many messages wait." }
+
+HealthScope:
+  doc: What to do when the check is unhealthy.
+  enum:
+    process: The process is broken, and a restart helps.
+    instance: Only this copy of the service has a problem. It gets no traffic until that is over.
+    shared: All copies use what is broken, such as a database. Neither a restart nor less traffic helps.

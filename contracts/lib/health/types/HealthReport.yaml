@@ -1,0 +1,23 @@
+HealthReport:
+  doc: The answer of `/health`.
+  fields:
+    status:
+      type: HealthStatus
+      doc: The worst status of the checks. A check that is not required makes it `degraded` at most.
+    service: { type: string, notBlank: true, doc: The name of the service. }
+    version: { type: string, notBlank: true, doc: The version that runs. }
+    commit: { type: string | null, doc: What the service was built from. Null when that is not known. }
+    environment: { enum: [development, test, staging, production] }
+    instanceId: { type: string, notBlank: true, doc: Which copy of the service answers. }
+    timestamp: { type: timestamp, doc: When it answers. }
+    totalDurationMs:
+      type: integer
+      min: 0
+      doc: How long the answer took. The checks run at the same time, so it is not the sum of theirs.
+    checks: { type: "CheckReport[]", doc: Empty for a service without checks. }
+
+HealthStatus:
+  enum:
+    healthy: It works.
+    degraded: It works, but not as it should.
+    unhealthy: It does not work.

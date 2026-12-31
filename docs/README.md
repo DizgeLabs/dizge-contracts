@@ -19,11 +19,15 @@ One more, for when you need it: [Use the types of another contract](use-another-
 
 ## You use a contract
 
-One page is enough, and you do not need to know the YAML. Each begins with how to add the package and
-how to see what is in it.
+You do not need to know the YAML. One page says how to use any contract in your language. It begins with how
+to add the package and how to see what is in it:
 
 - [Use a contract in Rust](use-in-rust.md)
 - [Use a contract in TypeScript](use-in-typescript.md)
+
+Each contract also has pages of its own. They say what it is for and show its JSON:
+
+- [`lib`](contracts/lib/README.md): what all services have in common, such as the report of their health
 
 ## You change the program
 

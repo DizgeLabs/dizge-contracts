@@ -11,8 +11,8 @@ The JSON of one service or library is described in its **contract**, and each co
 of its own. The contracts here are those of *dizge*, a set of repositories for writing backend services in
 Rust.
 
-> **Status:** the program works. The repository has no contract yet, and nothing is released on
-> crates.io or npm. The contract `images` on these pages is an example.
+> **Status:** the program works, and the first contract is there. Nothing is released on crates.io or npm
+> yet. The contract `images` on these pages is an example, [these exist](#contracts).
 
 ## Install
 
@@ -107,7 +107,9 @@ Error: /name: must match pattern "^[a-z0-9]+(-[a-z0-9]+)*$"
 
 ## Contracts
 
-There is none yet.
+| Contract | What it describes | Packages |
+|---|---|---|
+| [`lib`](docs/contracts/lib/README.md) | What all services have in common. So far that is `health`: how a service is, and the result of each of its checks. | Rust |
 
 ## Where to go next
 

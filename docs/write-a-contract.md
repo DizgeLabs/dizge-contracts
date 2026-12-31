@@ -117,7 +117,8 @@ So each contract has pages for those who use it, in `docs/contracts/<name>/`:
 - Each part has a page named after it, such as `folders.md`, and `README.md` links to it. The page shows the
   JSON of a real case, and explains what a reader could get wrong.
 
-When you change a contract, look at its pages too. A test fails when a page or a link to it is missing, but it cannot tell whether the text is
+[The pages of `lib`](contracts/lib/README.md) show what this looks like. When you change a contract, look at
+its pages too. A test fails when a page or a link to it is missing, but it cannot tell whether the text is
 still true.
 
 ## When the program refuses a contract
