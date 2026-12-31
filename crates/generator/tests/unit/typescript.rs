@@ -215,3 +215,17 @@ fn a_package_has_the_version_of_its_contract() {
 "#
     );
 }
+
+#[test]
+fn an_event_may_have_the_data_of_a_type() {
+    let types = ("types", "Image: { fields: { id: uuid } }");
+    let events = ("events", "image.added: { data: Image, subject: null }");
+    let images = contract("images", &[types, events]);
+    let types = images.typescript_types();
+    let code = images.typescript_reader();
+
+    assert_eq!(types.matches("export interface Image ").count(), 1);
+    assert_eq!(types.matches("export function readImage(").count(), 1);
+    assert_eq!(code.matches("export const readImage ").count(), 1);
+    assert!(code.contains("\"image.added\": readImage,"), "{code}");
+}

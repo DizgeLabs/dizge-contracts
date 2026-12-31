@@ -1,13 +1,13 @@
 //! One contract, as the files of its folder write it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 
 use indexmap::IndexMap;
 use semver::Version;
 use serde::Deserialize;
 
-use crate::definition::{Choices, Definition, Definitions, FieldName};
+use crate::definition::{Choices, Definition, Definitions, Fields};
 use crate::operation::Operations;
 
 /// Every contract, by its name.
@@ -46,6 +46,26 @@ impl Contract {
         let (owner, _) = uses.find(|(_, names)| names.iter().any(|used| used == name))?;
         Some(owner)
     }
+
+    /// The objects that `oneOf` leads to. A union in it stands for its own objects.
+    pub(crate) fn objects_of<'a>(&'a self, one_of: &'a [String]) -> Vec<(&'a str, &'a Definition)> {
+        let mut objects = Vec::new();
+        let mut seen = HashSet::new();
+        let mut next: Vec<_> = one_of.iter().rev().collect();
+        while let Some(name) = next.pop() {
+            let Some(definition) = self.types.get(name) else {
+                continue;
+            };
+            if definition.fields.is_some() {
+                objects.push((name.as_str(), definition));
+            } else if let Some(one_of) = &definition.one_of
+                && seen.insert(name)
+            {
+                next.extend(one_of.iter().rev());
+            }
+        }
+        objects
+    }
 }
 
 /// A language that the generator writes.
@@ -71,12 +91,13 @@ pub type Events = IndexMap<String, Event>;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Event {
-    /// The name of the type that `fields` describes.
+    /// The name of the type that `fields` describes. Without `fields` it is one of `types`.
     pub data: String,
-    /// The field whose value is the subject of the event.
-    pub subject: String,
+    /// The field whose value is the subject of the event. Null when the data does not have it.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub subject: Option<String>,
     pub doc: Option<String>,
-    pub fields: IndexMap<FieldName, Definition>,
+    pub fields: Option<Fields>,
 }
 
 /// The error codes of one contract, by HTTP status.

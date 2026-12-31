@@ -1,6 +1,8 @@
 //! What a types file says, and the mistakes it is refused for.
 
-use dizge_contracts_generator::{Choices, Definition, Definitions, TypeRef, Values, from_yaml};
+use dizge_contracts_generator::{
+    Choices, Definition, Definitions, Held, Tag, TypeRef, Values, from_yaml,
+};
 use serde_json::json;
 
 /// The only type of a file.
@@ -92,10 +94,11 @@ Name:
 #[test]
 fn the_limits_of_a_number_and_a_list_are_read() {
     let size = read("Size: { type: integer, min: -1, max: 100 }");
-    let tags = read("Tags: { type: 'string[]', minItems: 1, maxItems: 5 }");
+    let tags = read("Tags: { type: 'string[]', minItems: 1, maxItems: 5, unique: true }");
 
     assert_eq!((size.min, size.max), (Some(-1), Some(100)));
     assert_eq!((tags.min_items, tags.max_items), (Some(1), Some(5)));
+    assert_eq!((tags.unique, size.unique), (true, false));
 }
 
 #[test]
@@ -119,14 +122,50 @@ Image:
     status:
       queued, running: { resizedAt: null }
       done: { resizedAt: timestamp }
+      null: { resizedAt: absent }
 ",
     );
     let rules = &image.when["status"];
-    let waiting = Values(vec!["queued".to_owned(), "running".to_owned()]);
-    let done = Values(vec!["done".to_owned()]);
+    let held = |values: &[&str]| {
+        let values = values.iter().map(|value| (*value).to_owned()).collect();
+        &rules[&Values(values)]["resizedAt"]
+    };
 
-    assert_eq!(rules[&waiting]["resizedAt"], None);
-    assert_eq!(rules[&done]["resizedAt"], Some(type_ref("timestamp")));
+    assert_eq!(*held(&["queued", "running"]), Held::Null);
+    assert_eq!(*held(&["done"]), Held::Type(type_ref("timestamp")));
+    assert_eq!(*held(&["null"]), Held::Absent);
+}
+
+#[test]
+fn a_tag_is_one_field_and_its_value() {
+    let image = read("Image: { tag: { type: image }, fields: {} }");
+    let tag = Tag {
+        field: "type".to_owned(),
+        value: "image".to_owned(),
+    };
+
+    assert_eq!(image.tag, Some(tag));
+    for wrong in ["{}", "{ type: image, kind: image }"] {
+        let refusal = refusal_of(&format!("Image:\n  tag: {wrong}\n  fields: {{}}\n"));
+
+        assert!(
+            refusal.contains("`tag` is one field and its value"),
+            "{refusal}"
+        );
+        assert!(refusal.contains("page.yaml:2:8"), "{refusal}");
+    }
+}
+
+#[test]
+fn a_union_names_its_types() {
+    let file = read("File: { oneOf: [Image, Video] }");
+    let image = read("Image: { fields: {} }");
+
+    assert_eq!(
+        file.one_of,
+        Some(vec!["Image".to_owned(), "Video".to_owned()])
+    );
+    assert_eq!(image.one_of, None);
 }
 
 #[test]

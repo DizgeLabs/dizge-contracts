@@ -107,8 +107,13 @@ fn a_type_has_limits() {
     );
     assert_schema(
         "A: { type: 'integer[]', minItems: 1, maxItems: 2 }",
-        &[json!([1]), two],
+        &[json!([1]), json!([1, 1]), two],
         &[json!([]), json!([1, 2, 3])],
+    );
+    assert_schema(
+        "A: { type: 'integer[]', unique: true }",
+        &[json!([]), json!([1, 2])],
+        &[json!([1, 2, 1])],
     );
 }
 
@@ -206,6 +211,146 @@ A:
 }
 
 #[test]
+fn a_table_knows_null_and_absent() {
+    assert_schema(
+        "
+A:
+  fields: { id?: uuid | null, after?: integer | null }
+  when: { id: { uuid: {}, null: { after: absent } } }
+",
+        &[
+            json!({ "id": null }),
+            json!({ "id": "0190b0c8-1111-7000-8000-00000000000a", "after": 1 }),
+            json!({ "after": 1 }),
+        ],
+        &[
+            json!({ "id": null, "after": 1 }),
+            json!({ "id": null, "after": null }),
+        ],
+    );
+    assert_schema(
+        "
+A:
+  fields: { id?: integer | null, order: Order | null, by: any }
+  when:
+    id: { 'integer, null': { by: integer } }
+    order: { 'desc, null': { by: null }, asc: {} }
+Order: { enum: [asc, desc] }
+",
+        &[
+            json!({ "order": "asc", "by": "a" }),
+            json!({ "order": "asc", "by": 1, "id": 1 }),
+            json!({ "order": null, "by": null }),
+        ],
+        &[
+            json!({ "order": "asc", "by": "a", "id": 1 }),
+            json!({ "order": "asc", "by": "a", "id": null }),
+            json!({ "order": null, "by": 1 }),
+            json!({ "order": "desc", "by": 1 }),
+        ],
+    );
+    assert_schema(
+        "
+Level: { enum: [low, 'null'] }
+A:
+  fields: { id: integer | null, level: Level, by: any }
+  when:
+    id: { integer: { by: integer }, null: {} }
+    level: { low: {}, 'null': { by: null } }
+",
+        &[
+            json!({ "id": null, "level": "low", "by": "a" }),
+            json!({ "id": null, "level": "null", "by": null }),
+            json!({ "id": 1, "level": "low", "by": 1 }),
+        ],
+        &[
+            json!({ "id": 1, "level": "low", "by": "a" }),
+            json!({ "id": null, "level": "null", "by": "a" }),
+        ],
+    );
+}
+
+#[test]
+fn a_tag_is_a_field_with_one_value() {
+    assert_schema(
+        "A: { tag: { type: image }, fields: { id?: integer } }",
+        &[
+            json!({ "type": "image" }),
+            json!({ "type": "image", "id": 1 }),
+        ],
+        &[
+            json!({ "id": 1 }),
+            json!({ "type": "video" }),
+            json!({ "type": null }),
+        ],
+    );
+}
+
+const FILES: &str = "
+Image: { tag: { type: image }, fields: { id: integer } }
+Video: { tag: { type: video }, fields: { id: integer, sound: boolean } }
+Media: { oneOf: [Image, Video] }
+Text: { tag: { type: text }, fields: {} }
+Link: { fields: { url: string } }
+";
+
+#[test]
+fn a_union_accepts_each_of_its_types() {
+    let image = json!({ "type": "image", "id": 1 });
+    let video = json!({ "type": "video", "id": 1, "sound": true });
+    let link = json!({ "url": "a" });
+    let mixed = json!({ "type": "image", "id": 1, "sound": true });
+
+    assert_schema(
+        &format!("{FILES}A: {{ oneOf: [Media, Text] }}"),
+        &[image.clone(), video.clone(), json!({ "type": "text" })],
+        &[
+            link.clone(),
+            mixed.clone(),
+            json!({ "type": "link" }),
+            json!({}),
+            json!([]),
+            json!(null),
+        ],
+    );
+    assert_schema(
+        &format!("{FILES}A: {{ oneOf: [Media, Link] }}"),
+        &[image, video, link],
+        &[
+            mixed,
+            json!({ "type": "text" }),
+            json!({ "type": "image", "url": "a" }),
+            json!({}),
+            json!(1),
+        ],
+    );
+}
+
+#[test]
+fn a_union_reports_only_the_type_that_was_meant() {
+    let types = format!("{FILES}A: {{ oneOf: [Media, Link] }}");
+    let mut schema = contract("images", &[("types", &types)]).json_schema();
+    schema["$ref"] = json!("#/$defs/A");
+    let validator = jsonschema::validator_for(&schema).expect("the schema is valid");
+    let problems = |record: Value| {
+        let problems = validator.iter_errors(&record);
+        problems
+            .map(|problem| problem.to_string())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        problems(json!({ "type": "video", "id": 1 })),
+        ["\"sound\" is a required property"]
+    );
+    assert_eq!(
+        problems(json!({ "type": "audio" })),
+        ["\"audio\" is not one of \"image\" or \"video\""]
+    );
+    assert_eq!(problems(json!({})), ["\"url\" is a required property"]);
+}
+
+#[test]
 fn at_most_one_field_has_a_value() {
     assert_schema(
         "A: { fields: { a?: any, b?: any, c?: any }, atMostOne: [a, b, c] }",
@@ -253,6 +398,15 @@ fn the_data_of_an_event_is_a_type() {
 
     assert!(jsonschema::is_valid(&schema, &json!({ "id": 1 })));
     assert!(!jsonschema::is_valid(&schema, &json!({ "id": 1, "by": 2 })));
+}
+
+#[test]
+fn an_event_may_have_the_data_of_a_type() {
+    let types = ("types", "ImageDto: { doc: An image., fields: {} }");
+    let events = ("events", "image.resized: { data: ImageDto, subject: null }");
+    let schema = |files| contract("images", files).json_schema();
+
+    assert_eq!(schema(&[types, events]), schema(&[types]));
 }
 
 #[test]

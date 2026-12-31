@@ -9,3 +9,4 @@ mod rust;
 mod schema;
 mod type_ref;
 mod typescript;
+mod union;

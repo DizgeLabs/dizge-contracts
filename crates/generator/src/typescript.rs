@@ -55,8 +55,10 @@ impl Contract {
             }
         }
         for event in self.events.values() {
-            code.push(String::new());
-            code.extend(self.interface(&event.data, &event.fields, false));
+            if let Some(fields) = &event.fields {
+                code.push(String::new());
+                code.extend(self.interface(&event.data, fields, false));
+            }
         }
 
         code.push(
@@ -78,8 +80,8 @@ impl Contract {
 
     /// Every type that has a place of its own in the JSON Schema.
     fn type_names(&self) -> impl Iterator<Item = &String> {
-        let events = self.events.values().map(|event| &event.data);
-        self.types.keys().chain(events)
+        let events = self.events.values().filter(|event| event.fields.is_some());
+        self.types.keys().chain(events.map(|event| &event.data))
     }
 
     /// Ends with a union for each field that writes its own values.

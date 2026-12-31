@@ -2,45 +2,35 @@
 
 use std::collections::HashSet;
 
-use indexmap::IndexMap;
-
 use super::Check;
-use crate::base::base_of;
-use crate::definition::{Choices, Definition, FieldName, Values};
+use crate::base::{Base, base_of};
+use crate::definition::{Choices, Definition, FieldName, Fields, Held, Values};
 use crate::type_ref::TypeRef;
-
-type Fields = IndexMap<FieldName, Definition>;
 
 impl Check<'_> {
     pub fn when(&mut self, place: &str, definition: &Definition, fields: &Fields) {
         for (name, rules) in &definition.when {
             let place = format!("{place}.when.{name}");
-            let choices = field(fields, name).and_then(|(_, field)| match &field.type_ref {
-                Some(type_ref) => {
-                    let base = base_of(self.contracts, self.contract, type_ref)?;
-                    base.definition?.choices.as_ref()
-                }
-                None => field.choices.as_ref(),
-            });
-            let Some(Choices(choices)) = choices else {
-                self.report(&place, "no field of this name has an `enum`");
+            let decides = field(fields, name).and_then(|(_, field)| self.values_of(field));
+            let Some(known) = decides else {
+                self.report(&place, "no field of this name has an `enum` or may be null");
                 continue;
             };
             let mut seen = HashSet::new();
             for (Values(values), held) in rules {
                 for value in values {
-                    if !choices.contains_key(value) {
+                    if !known.contains(value) {
                         self.report(&place, &format!("there is no value `{value}`"));
                     }
                     if !seen.insert(value) {
                         self.report(&place, &format!("`{value}` is written twice"));
                     }
                 }
-                for (other, type_ref) in held {
-                    self.held(&place, fields, other, type_ref.as_ref());
+                for (other, held) in held {
+                    self.held(&place, fields, other, held);
                 }
             }
-            for value in choices.keys().filter(|value| !seen.contains(value)) {
+            for value in known.iter().filter(|value| !seen.contains(value)) {
                 self.report(
                     &place,
                     &format!("`{value}` is missing; without a rule it is `{value}: {{}}`"),
@@ -49,16 +39,40 @@ impl Check<'_> {
         }
     }
 
-    /// `None` is null.
-    fn held(&mut self, place: &str, fields: &Fields, name: &str, type_ref: Option<&TypeRef>) {
-        let Some((_, field)) = field(fields, name) else {
+    /// What a table has to list: the values of an enum, or `uuid` and `null` for `uuid | null`.
+    fn values_of(&self, field: &Definition) -> Option<Vec<String>> {
+        let mut choices = field.choices.as_ref();
+        if let Some(type_ref) = &field.type_ref {
+            let base = base_of(self.contracts, self.contract, type_ref)?;
+            choices = base.definition.and_then(|base| base.choices.as_ref());
+        }
+        let nullable = field.type_ref.as_ref().filter(|type_ref| type_ref.nullable);
+        let mut values: Vec<_> = match (choices, nullable) {
+            (Some(Choices(choices)), _) => choices.keys().cloned().collect(),
+            (None, Some(type_ref)) => vec![type_ref.without_null()],
+            (None, None) => return None,
+        };
+        values.extend(nullable.map(|_| "null".to_owned()));
+        Some(values)
+    }
+
+    fn held(&mut self, place: &str, fields: &Fields, name: &str, held: &Held) {
+        let Some((field_name, field)) = field(fields, name) else {
             self.report(place, &format!("there is no field `{name}`"));
             return;
         };
-        if type_ref.is_none_or(|type_ref| type_ref.nullable) && !is_nullable(field) {
+        let null = match held {
+            Held::Null => true,
+            Held::Absent => false,
+            Held::Type(type_ref) => type_ref.nullable,
+        };
+        if null && !is_nullable(field) {
             self.report(place, &format!("`{name}` is never null"));
         }
-        if let Some(type_ref) = type_ref {
+        if *held == Held::Absent && !field_name.optional {
+            self.report(place, &format!("`{name}` is always there"));
+        }
+        if let Held::Type(type_ref) = held {
             self.reference(place, &type_ref.name);
             if !self.fits(type_ref, field) {
                 self.report(place, &format!("`{name}` does not hold `{type_ref}`"));
@@ -66,7 +80,8 @@ impl Check<'_> {
         }
     }
 
-    /// Whether the rule only narrows the field: `SearchName` and `SearchPath` are both strings.
+    /// Whether the rule only narrows the field: `SearchName` and `SearchPath` are both strings, and
+    /// `Photo` is one of the types of `Media`.
     fn fits(&self, rule: &TypeRef, field: &Definition) -> bool {
         let Some(field) = &field.type_ref else {
             return false;
@@ -76,7 +91,19 @@ impl Check<'_> {
         let (Some(rule), Some(field)) = (rule, field) else {
             return true; // reported where the name is written
         };
-        field.is("any") || (field.lists == rule.lists && field.name == rule.name)
+        let allowed = self.names_of(&field);
+        let mut names = self.names_of(&rule).into_iter();
+        field.is("any") || (field.lists == rule.lists && names.all(|name| allowed.contains(&name)))
+    }
+
+    /// A union has the names of its objects, another type only its own.
+    fn names_of<'a>(&'a self, base: &Base<'a>) -> Vec<&'a str> {
+        let one_of = base.definition.and_then(|base| base.one_of.as_ref());
+        let Some(one_of) = one_of else {
+            return vec![base.name];
+        };
+        let objects = self.contract.objects_of(one_of).into_iter();
+        objects.map(|(name, _)| name).collect()
     }
 
     pub fn at_most_one(&mut self, place: &str, definition: &Definition, fields: &Fields) {

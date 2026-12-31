@@ -163,6 +163,27 @@ pub mod errors {
 }
 
 #[test]
+fn an_event_may_have_the_data_of_a_type() {
+    let types = "Image: { fields: { id: uuid } }";
+    let code = |subject| {
+        let events = format!("image.added: {{ data: Image, subject: {subject} }}");
+        rust_types(&[("types", types), ("events", &events)])
+    };
+    let without_subject = "
+impl Image {
+    /// The `type` of the event.
+    pub const TYPE: &'static str = \"image.added\";
+}
+";
+
+    assert!(code("null").ends_with(without_subject));
+    assert!(code("id").contains("        &self.id\n"));
+    for code in [code("null"), code("id")] {
+        assert_eq!(code.matches("pub struct Image ").count(), 1, "{code}");
+    }
+}
+
+#[test]
 fn a_subject_may_have_the_name_of_a_rust_word() {
     let events = "image.resized: { data: ResizedData, subject: type, fields: { type: string } }";
 

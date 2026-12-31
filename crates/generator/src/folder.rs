@@ -50,16 +50,20 @@ fn read_contract(folder: &Path) -> Result<Contract, InvalidFolder> {
             Some("operations.yaml") => contract.operations = read_file(&path)?,
             Some("events.yaml") => contract.events = read_file(&path)?,
             Some("errors.yaml") => contract.errors = read_file(&path)?,
-            Some("types") => contract.types = read_types(&path)?,
+            Some("types") => read_types(&path, &mut contract.types)?,
             _ => return Err(InvalidFolder::UnknownFile(path)),
         }
     }
     Ok(contract)
 }
 
-fn read_types(folder: &Path) -> Result<Definitions, InvalidFolder> {
-    let mut types = Definitions::new();
+/// A folder in it only sorts the files.
+fn read_types(folder: &Path, types: &mut Definitions) -> Result<(), InvalidFolder> {
     for path in paths_in(folder)? {
+        if path.is_dir() {
+            read_types(&path, types)?;
+            continue;
+        }
         for (name, definition) in read_file::<Definitions>(&path)? {
             if types.contains_key(&name) {
                 return Err(InvalidFolder::TypeTwice { path, name });
@@ -67,7 +71,7 @@ fn read_types(folder: &Path) -> Result<Definitions, InvalidFolder> {
             types.insert(name, definition);
         }
     }
-    Ok(types)
+    Ok(())
 }
 
 fn read_file<T: DeserializeOwned>(path: &Path) -> Result<T, InvalidFolder> {

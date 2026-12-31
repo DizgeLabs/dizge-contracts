@@ -129,6 +129,8 @@ fn summary_of(definition: &Definition) -> String {
         type_ref.to_string()
     } else if let Some(choices) = &definition.choices {
         names_of(choices)
+    } else if let Some(names) = &definition.one_of {
+        names.join(" | ")
     } else if definition.schema.is_some() {
         "JSON Schema".to_owned()
     } else {

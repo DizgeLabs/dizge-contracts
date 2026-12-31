@@ -38,6 +38,14 @@ impl TryFrom<String> for TypeRef {
     }
 }
 
+impl TypeRef {
+    /// The text of `uuid | null` without the null.
+    pub(crate) fn without_null(&self) -> String {
+        let written = self.to_string();
+        written.trim_end_matches(" | null").to_owned()
+    }
+}
+
 impl fmt::Display for TypeRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let list = if self.list { "[]" } else { "" };

@@ -42,7 +42,9 @@ impl Contract {
             }
         }
         for event in self.events.values() {
-            code.extend(self.reader(&event.data, &event.fields, false));
+            if let Some(fields) = &event.fields {
+                code.extend(self.reader(&event.data, fields, false));
+            }
         }
         code.push(String::new());
         code.join("\n")

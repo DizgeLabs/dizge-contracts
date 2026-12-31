@@ -88,12 +88,26 @@ images.image.resized:
     )
     .expect("the file is valid");
     let resized = &events["images.image.resized"];
-    let fields: Vec<_> = resized.fields.keys().map(ToString::to_string).collect();
+    let fields = resized.fields.iter().flatten();
+    let fields: Vec<_> = fields.map(|(field, _)| field.to_string()).collect();
 
     assert_eq!(resized.data, "ImageResizedData");
-    assert_eq!(resized.subject, "imageId");
+    assert_eq!(resized.subject.as_deref(), Some("imageId"));
     assert_eq!(resized.doc.as_deref(), Some("The new size is ready."));
     assert_eq!(fields, ["imageId", "width?"]);
+}
+
+#[test]
+fn an_event_says_when_its_data_has_no_subject() {
+    let events: Events =
+        from_yaml("events.yaml", "a.b: { data: B, subject: null }").expect("the file is valid");
+    let refusal = from_yaml::<Events>("events.yaml", "a.b: { data: B }")
+        .expect_err("the subject is missing")
+        .to_string();
+
+    assert_eq!(events["a.b"].subject, None);
+    assert!(events["a.b"].fields.is_none());
+    assert!(refusal.contains("missing field `subject`"), "{refusal}");
 }
 
 #[test]

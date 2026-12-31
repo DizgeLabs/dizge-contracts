@@ -41,21 +41,24 @@ impl Contract {
 }
 
 /// What the data of an event knows about the event.
-pub(super) fn event(name: &str, event: &Event) -> String {
-    let data = &event.data;
-    let subject = rust_name(event.subject.to_snake_case());
-    format!(
-        "
-impl {data} {{
-    /// The `type` of the event.
-    pub const TYPE: &'static str = {name:?};
-
-    /// What the event is about.
-    pub fn subject(&self) -> &str {{
-        &self.{subject}
-    }}
-}}"
-    )
+pub(super) fn event(name: &str, event: &Event) -> Vec<String> {
+    let mut lines = vec![
+        "/// The `type` of the event.".to_owned(),
+        format!("pub const TYPE: &'static str = {name:?};"),
+    ];
+    if let Some(subject) = &event.subject {
+        let subject = rust_name(subject.to_snake_case());
+        lines.extend([
+            String::new(),
+            "/// What the event is about.".to_owned(),
+            "pub fn subject(&self) -> &str {".to_owned(),
+            format!("    &self.{subject}"),
+            "}".to_owned(),
+        ]);
+    }
+    let mut code = vec![String::new()];
+    code.extend(block(&format!("impl {}", event.data), &lines));
+    code
 }
 
 /// A module that starts with the type of its constants. Without constants there is no module.

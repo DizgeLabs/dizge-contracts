@@ -94,10 +94,9 @@ first record.
 ## What the notation still needs
 
 - Exactly one, at least one, or all of these fields
-- `when` on a field being null or absent, or on two fields
+- `when` on a field being absent, or on two fields
 - Map, with a rule for its keys
 - Text that must not match a pattern
-- Union with a required tag
 - Fixed-length list
 - Limits that leave out the end value
 - Others, in plain JSON Schema
@@ -122,4 +121,3 @@ shape of data. They are not generated from this notation.
 
 - The generated HTTP client
 - The additions above, written in YAML
-- Readable errors from unions: Rust says only that no branch matched

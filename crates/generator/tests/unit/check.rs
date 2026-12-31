@@ -244,9 +244,33 @@ fn the_data_of_an_event_is_a_new_type() {
     assert_eq!(
         problems_in(vec![images, query]),
         [
-            "error: images: resized: there is another type `Changed`",
+            "error: images: resized: another event has `Changed` too",
             "error: images: removed: there is another type `Image`",
             "error: images: found: there is another type `Query`",
+        ]
+    );
+}
+
+#[test]
+fn the_data_of_an_event_may_be_a_type_with_fields() {
+    let types = "Image: { fields: { id: uuid, tag?: string } }\nName: string";
+    let of = |events| problems(&[("types", types), ("events", events)]);
+
+    assert_eq!(of("added: { data: Image, subject: id }"), NONE);
+    assert_eq!(of("added: { data: Image, subject: null }"), NONE);
+    assert_eq!(
+        of("added: { data: Image, subject: tag }"),
+        ["added: `subject` needs a field with text that is always there"]
+    );
+    assert_eq!(
+        of("added: { data: Image, subject: id }\nresized: { data: Image, subject: id }"),
+        ["resized: another event has `Image` too"]
+    );
+    assert_eq!(
+        of("added: { data: Imgae, subject: id }\nnamed: { data: Name, subject: null }"),
+        [
+            "added: `Imgae` has no `fields`, here or in `types`",
+            "named: `Name` has no `fields`, here or in `types`",
         ]
     );
 }

@@ -71,7 +71,15 @@ fn contracts_are_listed_with_all_their_parts() {
             ),
             (
                 "images/types/shared.yaml",
-                "Tags: string[]\nMeta: { schema: {} }\n",
+                "Tags: string[]\nMeta: { schema: {} }\nFile: { oneOf: [Image, Video] }\n",
+            ),
+            (
+                "images/types/files/Image.yaml",
+                "Image: { tag: { type: image }, fields: {} }\n",
+            ),
+            (
+                "images/types/files/old/Video.yaml",
+                "Video: { tag: { type: video }, fields: {} }\n",
             ),
             (
                 "images/operations.yaml",
@@ -95,8 +103,11 @@ images 1.0.0
   use text-search: Query, Sort
   type ImageDto: object
   type Format: png, webp
+  type Image: object
+  type Video: object
   type Tags: string[]
   type Meta: JSON Schema
+  type File: Image | Video
   operation listImages: GET /images -> page of ImageDto
   event image.resized: ResizedData
   error 404: IMAGE_NOT_FOUND, FORMAT_NOT_FOUND
@@ -136,18 +147,20 @@ fn the_contracts_of_the_repository_have_no_problems() {
     let listing = listing_of(CONTRACTS);
 
     for contract in fs::read_dir(CONTRACTS).expect("the folder exists") {
-        let types = contract
-            .expect("the folder is readable")
-            .path()
-            .join("types");
-        for file in fs::read_dir(types).expect("a contract has types") {
-            let path = file.expect("the folder is readable").path();
-            let name = path
-                .file_stem()
-                .expect("a file has a name")
-                .to_string_lossy();
-            let object = format!("  type {name}: object\n");
-            assert!(name == "shared" || listing.contains(&object), "{name}");
+        let contract = contract.expect("the folder is readable").path();
+        let mut folders = vec![contract.join("types")];
+        while let Some(folder) = folders.pop() {
+            for file in fs::read_dir(folder).expect("a contract has types") {
+                let path = file.expect("the folder is readable").path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                let name = path.file_stem().expect("a file has a name");
+                let name = name.to_string_lossy();
+                let named = format!("  type {name}: ");
+                assert!(name == "shared" || listing.contains(&named), "{name}");
+            }
         }
     }
 }
@@ -197,14 +210,14 @@ fn a_type_in_two_files_is_refused() {
     let files = [
         HEADER,
         ("images/types/ImageDto.yaml", "Format: uuid\n"),
-        ("images/types/shared.yaml", "Format: string\n"),
+        ("images/types/files/shared.yaml", "Format: string\n"),
     ];
     let folder = folder("twice", &files);
 
     assert_eq!(
         refusal_of(&[&folder]),
         format!(
-            "error: {folder}/images/types/shared.yaml: another file already has a type `Format`\n"
+            "error: {folder}/images/types/files/shared.yaml: another file already has a type `Format`\n"
         )
     );
 }

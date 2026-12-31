@@ -2,14 +2,13 @@
 
 mod between;
 mod rules;
+mod union;
 
 use std::collections::HashSet;
 
-use indexmap::IndexMap;
-
 use crate::base::{BUILT_IN, base_of};
 use crate::contract::{Contract, Contracts};
-use crate::definition::{Choices, Definition, FieldName};
+use crate::definition::{Choices, Definition, Fields};
 use crate::type_ref::TypeRef;
 
 struct Check<'a> {
@@ -113,20 +112,38 @@ impl Check<'_> {
     fn events(&mut self) {
         let mut seen = HashSet::new();
         for (name, event) in &self.contract.events {
-            self.type_name(name, &event.data);
-            if self.is_type(&event.data) || !seen.insert(&event.data) {
-                self.report(name, &format!("there is another type `{}`", event.data));
+            let data = &event.data;
+            if !seen.insert(data) {
+                self.report(name, &format!("another event has `{data}` too"));
             }
-            let mut fields = event.fields.iter();
-            let subject = fields.find(|(field, _)| field.name == event.subject && !field.optional);
-            if !subject.is_some_and(|(_, definition)| self.is_text(definition)) {
+            if let Some(fields) = &event.fields {
+                self.type_name(name, data);
+                if self.is_type(data) {
+                    self.report(name, &format!("there is another type `{data}`"));
+                }
+                self.fields(name, fields);
+            }
+            let in_types = || self.contract.types.get(data)?.fields.as_ref();
+            let Some(fields) = event.fields.as_ref().or_else(in_types) else {
+                let problem = format!("`{data}` has no `fields`, here or in `types`");
+                self.report(name, &problem);
+                continue;
+            };
+            if let Some(subject) = &event.subject
+                && !self.is_subject(subject, fields)
+            {
                 self.report(
                     name,
                     "`subject` needs a field with text that is always there",
                 );
             }
-            self.fields(name, &event.fields);
         }
+    }
+
+    fn is_subject(&self, name: &str, fields: &Fields) -> bool {
+        let mut fields = fields.iter();
+        let subject = fields.find(|(field, _)| field.name == name && !field.optional);
+        subject.is_some_and(|(_, definition)| self.is_text(definition))
     }
 
     fn errors(&mut self) {
@@ -157,15 +174,21 @@ impl Check<'_> {
         }
     }
 
-    fn fields(&mut self, place: &str, fields: &IndexMap<FieldName, Definition>) {
+    fn fields(&mut self, place: &str, fields: &Fields) {
         let mut seen = HashSet::new();
         for (field, definition) in fields {
             let place = format!("{place}.{}", field.name);
             if !seen.insert(&field.name) {
                 self.report(&place, "the field is written twice");
             }
-            if definition.fields.is_some() || definition.schema.is_some() {
-                self.report(&place, "write `fields` and `schema` in a type with a name");
+            if definition.fields.is_some()
+                || definition.one_of.is_some()
+                || definition.schema.is_some()
+            {
+                self.report(
+                    &place,
+                    "write `fields`, `oneOf` and `schema` in a type with a name",
+                );
             }
             self.definition(&place, definition);
         }

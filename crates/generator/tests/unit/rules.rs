@@ -2,18 +2,18 @@
 
 use crate::check::{NONE, contract, problems, problems_in};
 
-fn problems_of_types(yaml: &str) -> Vec<String> {
+pub fn problems_of_types(yaml: &str) -> Vec<String> {
     problems(&[("types", yaml)])
 }
 
 /// Each pair is one type `A` and its only problem.
-fn assert_problems(pairs: &[(&str, &str)]) {
+pub fn assert_problems(pairs: &[(&str, &str)]) {
     for (yaml, problem) in pairs {
         assert_eq!(problems_of_types(yaml), [format!("A: {problem}")], "{yaml}");
     }
 }
 
-fn assert_fine(types: &[&str]) {
+pub fn assert_fine(types: &[&str]) {
     for yaml in types {
         assert_eq!(problems_of_types(yaml), NONE, "{yaml}");
     }
@@ -21,7 +21,7 @@ fn assert_fine(types: &[&str]) {
 
 #[test]
 fn a_type_says_once_what_it_is() {
-    let problem = "write one of `type`, `enum`, `fields` and `schema`";
+    let problem = "write one of `type`, `enum`, `fields`, `oneOf` and `schema`";
 
     assert_fine(&[
         "A: string",
@@ -34,6 +34,7 @@ fn a_type_says_once_what_it_is() {
         ("A: { type: string, enum: [a] }", problem),
         ("A: { type: object, fields: {} }", problem),
         ("A: { fields: {}, schema: {} }", problem),
+        ("A: { fields: {}, oneOf: [A, A] }", problem),
     ]);
 }
 
@@ -41,19 +42,21 @@ fn a_type_says_once_what_it_is() {
 fn a_field_without_a_type_is_found_once() {
     assert_eq!(
         problems_of_types("Page: { fields: { size: { min: 1 } } }"),
-        ["Page.size: write one of `type`, `enum`, `fields` and `schema`"]
+        ["Page.size: write one of `type`, `enum`, `fields`, `oneOf` and `schema`"]
     );
 }
 
 #[test]
 fn a_field_with_fields_or_a_schema_needs_a_type_with_a_name() {
-    let types = "A: { fields: { b: { fields: {} }, c: { schema: {} }, d: { enum: [x] } } }";
+    let types = "A: { fields: { b: { fields: {} }, c: { schema: {} }, d: { enum: [x] }, e: { oneOf: [] } } }";
 
     assert_eq!(
         problems_of_types(types),
         [
-            "A.b: write `fields` and `schema` in a type with a name",
-            "A.c: write `fields` and `schema` in a type with a name",
+            "A.b: write `fields`, `oneOf` and `schema` in a type with a name",
+            "A.c: write `fields`, `oneOf` and `schema` in a type with a name",
+            "A.e: write `fields`, `oneOf` and `schema` in a type with a name",
+            "A.e: `oneOf` needs two or more types",
         ]
     );
 }
@@ -89,8 +92,8 @@ fn a_key_is_only_for_its_kind_of_type() {
         "A: { type: string, notBlank: true, minLength: 1, maxLength: 2 }",
         "A: { type: integer, min: 1, max: 2 }",
         "A: { type: number, min: 1, max: 1 }",
-        "A: { type: 'uuid[]', minItems: 1, maxItems: 2 }",
-        "A: { fields: { a?: uuid, b?: uuid }, atMostOne: [a, b], open: true }",
+        "A: { type: 'uuid[]', minItems: 1, maxItems: 2, unique: true }",
+        "A: { fields: { a?: uuid, b?: uuid }, atMostOne: [a, b], open: true, tag: { type: a } }",
     ]);
     assert_problems(&[
         (
@@ -117,6 +120,14 @@ fn a_key_is_only_for_its_kind_of_type() {
         (
             "A: { enum: [a], maxItems: 1 }",
             "`maxItems` is only for a list",
+        ),
+        (
+            "A: { type: string, unique: true }",
+            "`unique` is only for a list",
+        ),
+        (
+            "A: { type: object, tag: { type: a } }",
+            "`tag` is only for `fields`",
         ),
         (
             "A: { type: object, when: { a: {} } }",
@@ -358,11 +369,44 @@ fn a_table_is_for_a_field_with_an_enum() {
             "Status: {{ enum: [a] }}\nA: {{ {fields}, {when} }}"
         )),
         [
-            "A.when.on: no field of this name has an `enum`",
-            "A.when.all: no field of this name has an `enum`",
-            "A.when.id: no field of this name has an `enum`",
+            "A.when.on: no field of this name has an `enum` or may be null",
+            "A.when.all: no field of this name has an `enum` or may be null",
+            "A.when.id: no field of this name has an `enum` or may be null",
             "A.when.one: there is no value `b`",
         ]
+    );
+}
+
+#[test]
+fn a_field_that_may_be_null_has_a_table_too() {
+    let types = |rows| {
+        format!(
+            "Order: {{ enum: [asc] }}\n\
+             A:\n  fields: {{ id: uuid | null, tags: 'uuid[] | null', order: Order | null, size?: integer, by?: any }}\n  \
+               when: {rows}"
+        )
+    };
+    let fine = "{ id: { uuid: {}, null: {} }, tags: { 'uuid[], null': {} }, order: { asc: {}, null: {} } }";
+
+    assert_eq!(problems_of_types(&types(fine)), NONE);
+    assert_eq!(
+        problems_of_types(&types(
+            "{ id: { string: {} }, order: { Order: {}, asc: {} }, size: { integer: {} } }"
+        )),
+        [
+            "A.when.id: there is no value `string`",
+            "A.when.id: `uuid` is missing; without a rule it is `uuid: {}`",
+            "A.when.id: `null` is missing; without a rule it is `null: {}`",
+            "A.when.order: there is no value `Order`",
+            "A.when.order: `null` is missing; without a rule it is `null: {}`",
+            "A.when.size: no field of this name has an `enum` or may be null",
+        ]
+    );
+    assert_eq!(
+        problems_of_types(&types(
+            "{ id: { uuid: { size: absent, by: absent }, null: { tags: absent } } }"
+        )),
+        ["A.when.id: `tags` is always there"]
     );
 }
 

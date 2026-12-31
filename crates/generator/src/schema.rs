@@ -1,10 +1,9 @@
 //! The JSON Schema of a contract. It checks what a type of Rust or TypeScript cannot.
 
-use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
 
 use crate::contract::Contract;
-use crate::definition::{Choices, Definition, FieldName, Values};
+use crate::definition::{Choices, Definition, Fields, Held, Tag, Values};
 use crate::type_ref::TypeRef;
 
 const UUID: &str = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
@@ -25,7 +24,9 @@ impl Contract {
             types.insert(name.clone(), self.definition(definition));
         }
         for event in self.events.values() {
-            types.insert(event.data.clone(), self.object(&event.fields, false));
+            if let Some(fields) = &event.fields {
+                types.insert(event.data.clone(), self.object(None, fields, false));
+            }
         }
         json!({
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -40,7 +41,9 @@ impl Contract {
         } else if let Some(Choices(values)) = &definition.choices {
             json!({ "enum": values.keys().collect::<Vec<_>>() })
         } else if let Some(fields) = &definition.fields {
-            self.object(fields, definition.open)
+            self.object(definition.tag.as_ref(), fields, definition.open)
+        } else if let Some(names) = &definition.one_of {
+            self.one_of(names)
         } else {
             definition.schema.clone().unwrap_or_default()
         };
@@ -55,6 +58,10 @@ impl Contract {
             ("maximum", definition.max.map(Value::from)),
             ("minItems", definition.min_items.map(Value::from)),
             ("maxItems", definition.max_items.map(Value::from)),
+            (
+                "uniqueItems",
+                definition.unique.then_some(Value::from(true)),
+            ),
             ("allOf", (!rules.is_empty()).then_some(Value::from(rules))),
         ];
         for (key, value) in keys {
@@ -91,9 +98,13 @@ impl Contract {
         format!("{file}#/$defs/{name}")
     }
 
-    fn object(&self, fields: &IndexMap<FieldName, Definition>, open: bool) -> Value {
+    fn object(&self, tag: Option<&Tag>, fields: &Fields, open: bool) -> Value {
         let mut properties = Map::new();
         let mut required = Vec::new();
+        if let Some(Tag { field, value }) = tag {
+            properties.insert(field.clone(), json!({ "const": value }));
+            required.push(field);
+        }
         for (field, definition) in fields {
             properties.insert(field.name.clone(), self.definition(definition));
             if !field.optional {
@@ -108,6 +119,33 @@ impl Contract {
         })
     }
 
+    /// Looks at the tag first, so it reports only the mistakes of the type that was meant.
+    fn one_of(&self, names: &[String]) -> Value {
+        let objects = self.objects_of(names);
+        let tags = objects.iter().filter_map(|(_, object)| object.tag.as_ref());
+        let field = tags.map(|tag| &*tag.field).next().unwrap_or_default();
+        let mut required = vec![field];
+        let mut values = Vec::new();
+        let mut rules = Vec::new();
+        for (name, object) in &objects {
+            let mut is_it = json!({ "type": "object", "not": { "required": [field] } });
+            if let Some(Tag { value, .. }) = &object.tag {
+                let tag = json!({ field: { "const": value } });
+                is_it = json!({ "type": "object", "properties": tag, "required": [field] });
+                values.push(value);
+            } else {
+                required.clear();
+            }
+            rules.push(json!({ "if": is_it, "then": { "$ref": self.place_of(name) } }));
+        }
+        json!({
+            "type": "object",
+            "properties": { field: { "enum": values } },
+            "required": required,
+            "allOf": rules,
+        })
+    }
+
     /// The rules that JSON Schema has no keyword for.
     fn rules(&self, definition: &Definition) -> Vec<Value> {
         let mut rules = Vec::new();
@@ -115,15 +153,22 @@ impl Contract {
             rules.push(json!({ "pattern": NOT_BLANK }));
         }
         for (field, table) in &definition.when {
+            let mut fields = definition.fields.iter().flatten();
+            let decides = fields.find(|(name, _)| name.name == *field);
+            let type_ref = decides.and_then(|(_, field)| field.type_ref.as_ref());
             for (Values(values), held) in table {
                 let mut properties = Map::new();
-                for (other, type_ref) in held {
-                    let null = json!({ "type": "null" });
-                    let schema = type_ref.as_ref().map_or(null, |held| self.type_ref(held));
+                for (other, held) in held {
+                    let schema = match held {
+                        Held::Null => json!({ "type": "null" }),
+                        Held::Absent => json!(false),
+                        Held::Type(type_ref) => self.type_ref(type_ref),
+                    };
                     properties.insert(other.clone(), schema);
                 }
+                let value = one_value_of(values, type_ref);
                 rules.push(json!({
-                    "if": { "properties": { field: { "enum": values } }, "required": [field] },
+                    "if": { "properties": { field: value }, "required": [field] },
                     "then": { "properties": properties },
                 }));
             }
@@ -142,4 +187,17 @@ impl Contract {
         }
         rules
     }
+}
+
+/// The values of a row. `uuid` in the table of a `uuid | null` is every value but null.
+fn one_value_of(values: &[String], type_ref: Option<&TypeRef>) -> Value {
+    let nullable = type_ref.filter(|type_ref| type_ref.nullable);
+    let values = values.iter().map(|value| match nullable {
+        Some(_) if value == "null" => json!({ "type": "null" }),
+        Some(type_ref) if *value == type_ref.without_null() => {
+            json!({ "not": { "type": "null" } })
+        }
+        _ => json!({ "const": value }),
+    });
+    json!({ "anyOf": values.collect::<Vec<_>>() })
 }

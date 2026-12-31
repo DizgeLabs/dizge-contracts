@@ -3,9 +3,10 @@
 The shapes dizge services exchange: HTTP bodies, operations, events and error codes. The files are
 YAML, the wire is JSON.
 
-**Status:** there is no contract yet, they are added one by one. The generator checks the contracts
-and generates their JSON Schemas and their types, operations, events and error codes in Rust and
-TypeScript. [docs/hard-cases.md](docs/hard-cases.md) lists what the tool has to get right.
+**Status:** there is no contract yet, they are added one by one. The generator does not write `tag`
+and `oneOf` in Rust and TypeScript yet. Everything else it checks and generates: JSON Schemas, and
+types, operations, events and error codes in both languages.
+[docs/hard-cases.md](docs/hard-cases.md) lists what the tool has to get right.
 
 ## Layout
 
@@ -26,8 +27,7 @@ contracts/images/
 - Each object has a file of its own name, so a diff names what it changed.
 - A file or folder of another name is refused.
 - A type is written once. Files of one contract see each other's types without `use`.
-- A large contract has a folder for each topic, with these files inside it. The generator does not
-  read that yet.
+- `types/` may have folders of its own, such as `types/commands/`. They only sort the files.
 
 ## Types
 
@@ -54,8 +54,9 @@ name is never null: write `| null` where it is used.
 A field that is not listed is refused, unless the type says `open: true`.
 
 A field or a type that needs more than its name is a map: `type`, `doc`, `enum`, `pattern`, `min`,
-`max`, `minLength`, `maxLength`, `minItems`, `maxItems`, `notBlank`. Write `doc` only when it says
-something the name does not. `enum` is a list of values, or a map from each value to its doc.
+`max`, `minLength`, `maxLength`, `minItems`, `maxItems`, `unique`, `notBlank`. `unique: true` is for
+a list that has no value twice. Write `doc` only when it says something the name does not. `enum` is
+a list of values, or a map from each value to its doc.
 
 A key that means nothing for its type is refused, such as `min` on a string. An object inside an
 object is a type with a name of its own.
@@ -73,6 +74,22 @@ AlbumName:
 The generator tries the examples. Write `[0-9]` instead of `\d`: languages differ on `\d`, `\w`,
 `\s` and `\b`.
 
+### One of several types
+
+```yaml
+Photo:
+  tag: { type: photo }
+  fields:
+    width: integer
+
+Media:
+  oneOf: [Photo, Drawing]
+```
+
+`tag` is a field that always has the same value, here `"type": "photo"`. `oneOf` is one of the types
+it names, and the tag says which. They are types of the same contract, with `fields` or with a
+`oneOf` of their own. One of them may be without a tag, when it has no field of that name.
+
 ### Rules between fields
 
 `when` is a table: for each value of one field, what the others hold.
@@ -85,7 +102,17 @@ when:
 ```
 
 A rule for several values names them together: `queued, running:`. Every value of the field is in
-the table, with `{}` when it has no rule. A rule only narrows what the field holds.
+the table, with `{}` when it has no rule. A rule only narrows what the field holds: to null, to
+another type, or to one of the types of a `oneOf`. `absent` leaves the field out.
+
+A field that may be null has a table too:
+
+```yaml
+when:
+  folder_id:
+    uuid: {}
+    null: { position: absent, media: Photo }
+```
 
 `atMostOne: [cursor, offset]` lets one of the fields have a value, not both. `schema` takes plain
 JSON Schema, for the few types this notation cannot say. `$ref: "#/$defs/Name"` in it names a type
@@ -116,7 +143,9 @@ request. Write the name of an operation like `listImages`, it is a name in the c
 ## Events and errors
 
 `events.yaml` names each event. `data` is the name of the type that `fields` describes, `subject`
-the field that says what the event is about. It is a text that is always there.
+the field that says what the event is about. It is a text that is always there. Without `fields`,
+`data` is a type of `types/`. Write `subject: null` when the data does not say what the event is
+about.
 
 `errors.yaml` lists the error codes under their HTTP status, written like the values of an `enum`.
 The list is open: a service may answer a code that is not in it.
@@ -124,7 +153,7 @@ The list is open: a service may answer a code that is not in it.
 ## Languages
 
 `contract.yaml` names the languages that get a package of the contract. A contract that it uses needs
-the same ones.
+the same ones. With `languages: []` it has only its JSON Schema.
 
 ```yaml
 languages: [rust, typescript]

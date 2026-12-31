@@ -30,16 +30,24 @@ impl Check<'_> {
             definition.type_ref.is_some(),
             definition.choices.is_some(),
             definition.fields.is_some(),
+            definition.one_of.is_some(),
             definition.schema.is_some(),
         ];
         if forms.iter().filter(|written| **written).count() != 1 {
-            self.report(place, "write one of `type`, `enum`, `fields` and `schema`");
+            self.report(
+                place,
+                "write one of `type`, `enum`, `fields`, `oneOf` and `schema`",
+            );
             return;
         }
         self.keys(place, definition);
         self.limits(place, definition);
         self.pattern(place, definition);
+        if let Some(names) = &definition.one_of {
+            self.one_of(place, names);
+        }
         if let Some(fields) = &definition.fields {
+            self.tag(place, definition, fields);
             self.when(place, definition, fields);
             self.at_most_one(place, definition, fields);
         }
@@ -81,11 +89,13 @@ impl Check<'_> {
         let list = [
             ("minItems", definition.min_items.is_some()),
             ("maxItems", definition.max_items.is_some()),
+            ("unique", definition.unique),
         ];
         let is_list = base.as_ref().is_some_and(|base| base.lists > 0);
         self.only_for("a list", is_list, place, &list);
 
         let object = [
+            ("tag", definition.tag.is_some()),
             ("when", !definition.when.is_empty()),
             ("atMostOne", !definition.at_most_one.is_empty()),
             ("open", definition.open),

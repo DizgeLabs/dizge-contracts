@@ -64,10 +64,12 @@ impl Contract {
             }
         }
         for (name, event) in &self.events {
-            code.push(String::new());
-            code.extend(docs(event.doc.as_deref()));
-            code.extend(self.rust_struct(&event.data, &event.fields, false));
-            code.push(api::event(name, event));
+            if let Some(fields) = &event.fields {
+                code.push(String::new());
+                code.extend(docs(event.doc.as_deref()));
+                code.extend(self.rust_struct(&event.data, fields, false));
+            }
+            code.extend(api::event(name, event));
         }
         code.extend(self.rust_operations());
         code.extend(self.rust_errors());

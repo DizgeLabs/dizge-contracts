@@ -7,13 +7,16 @@ use serde::de::value::{MapAccessDeserializer, StrDeserializer};
 use serde::de::{Error, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
-use crate::type_ref::TypeRef;
+use crate::type_ref::{InvalidTypeRef, TypeRef};
 
 /// The types of one file, in the order it writes them.
 pub type Definitions = IndexMap<String, Definition>;
 
-/// For each value of one field, what the other fields hold. `None` is null.
-pub type When = IndexMap<String, IndexMap<Values, IndexMap<String, Option<TypeRef>>>>;
+/// The fields of an object.
+pub type Fields = IndexMap<FieldName, Definition>;
+
+/// For each value of one field, what the other fields hold.
+pub type When = IndexMap<String, IndexMap<Values, IndexMap<String, Held>>>;
 
 /// A type or a field. `color: Color` is short for `color: { type: Color }`.
 #[derive(Debug, Default, Deserialize)]
@@ -38,11 +41,16 @@ pub struct Definition {
     pub max_length: Option<u32>,
     pub min_items: Option<u32>,
     pub max_items: Option<u32>,
+    pub unique: bool,
 
     #[serde(rename = "enum")]
     pub choices: Option<Choices>,
 
-    pub fields: Option<IndexMap<FieldName, Definition>>,
+    /// The names of the types that a union is one of.
+    pub one_of: Option<Vec<String>>,
+
+    pub tag: Option<Tag>,
+    pub fields: Option<Fields>,
     pub when: When,
     pub at_most_one: Vec<String>,
     pub open: bool,
@@ -89,14 +97,60 @@ impl<'de> Deserialize<'de> for Choices {
 
 struct ListOrMap;
 
-/// Written `min, max` when one rule holds for several values.
+/// Written `min, max` when one rule holds for several values. A null is the text `null`.
 #[derive(Debug, PartialEq, Eq, Hash, Deserialize)]
-#[serde(from = "String")]
+#[serde(from = "Option<String>")]
 pub struct Values(pub Vec<String>);
 
-impl From<String> for Values {
-    fn from(written: String) -> Self {
+impl From<Option<String>> for Values {
+    fn from(written: Option<String>) -> Self {
+        let written = written.unwrap_or_else(|| "null".to_owned());
         Self(written.split(", ").map(str::to_owned).collect())
+    }
+}
+
+/// What a rule of `when` lets a field hold: `null`, `absent` or a type.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "Option<String>")]
+pub enum Held {
+    Null,
+    Absent,
+    Type(TypeRef),
+}
+
+impl TryFrom<Option<String>> for Held {
+    type Error = InvalidTypeRef;
+
+    fn try_from(written: Option<String>) -> Result<Self, Self::Error> {
+        match written {
+            None => Ok(Self::Null),
+            Some(written) if written == "absent" => Ok(Self::Absent),
+            Some(written) => TypeRef::try_from(written).map(Self::Type),
+        }
+    }
+}
+
+/// The field that says which object this is. Written `{ type: photo }`.
+#[derive(Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(try_from = "IndexMap<String, String>")]
+pub struct Tag {
+    pub field: String,
+    pub value: String,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("`tag` is one field and its value, such as `{{ type: photo }}`")]
+pub struct InvalidTag;
+
+impl TryFrom<IndexMap<String, String>> for Tag {
+    type Error = InvalidTag;
+
+    fn try_from(written: IndexMap<String, String>) -> Result<Self, Self::Error> {
+        let mut fields = written.into_iter();
+        match (fields.next(), fields.next()) {
+            (Some((field, value)), None) => Ok(Self { field, value }),
+            _ => Err(InvalidTag),
+        }
     }
 }
 
