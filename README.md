@@ -173,7 +173,8 @@ Each type is under `$defs`. A type of another contract stays in the file of that
 `dizge-contracts-images`. A service takes only the packages it needs:
 `use dizge_contracts_images::ImageDto;`. The packages are generated too, except their `tests/`.
 
-A package has the `version` of its `contract.yaml`, so that has three numbers.
+A package has the `version` of its `contract.yaml`. While dizge is in development that is `0.0.*`,
+and each change raises the last number.
 
 - An object is checked with its JSON Schema when it is read, also inside another one:
   `serde_json::from_str::<ImageDto>(text)` refuses `color: sky`. Nothing else has to be called.

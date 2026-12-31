@@ -52,7 +52,7 @@ fn the_generated_files_are_up_to_date() {
     for folder in ["schemas", "crates/contracts", "packages"] {
         let written = files_in(&Path::new(&root).join(folder));
         let mut files = files_in(&Path::new(REPOSITORY).join(folder));
-        files.retain(|name, _| !name.contains("/tests/"));
+        files.retain(|name, _| !name.contains("/tests/") && name != ".gitkeep");
 
         let names: Vec<_> = files.keys().collect();
         assert_eq!(written.keys().collect::<Vec<_>>(), names, "in {folder}");

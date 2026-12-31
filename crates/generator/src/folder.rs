@@ -32,6 +32,10 @@ pub enum InvalidFolder {
 pub fn read_contracts(folder: &Path) -> Result<Contracts, InvalidFolder> {
     let mut contracts = Contracts::new();
     for path in paths_in(folder)? {
+        // It keeps the folder in git while there is no contract.
+        if path.ends_with(".gitkeep") {
+            continue;
+        }
         let contract = read_contract(&path)?;
         let name = contract.name.clone();
         if path.file_name() != Some(OsStr::new(&name)) {

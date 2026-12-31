@@ -14,9 +14,9 @@ one side adds stops every reader that has the older types.
 know, in requests, answers and events. A mismatch must show at once, that is what a contract is
 for. Only a type with `open: true` takes unknown fields.
 
-So a new field or enum value in an answer or an event is a breaking change. The release is MAJOR,
-and the readers are updated before the service that writes it. A new optional field in a request
-breaks no caller, but the service is updated first.
+So the readers of an answer or an event are updated before the service that writes a new field or
+enum value. A new optional field in a request breaks no caller, but the service is updated first.
+While dizge is in development every version is `0.0.*`, and a change raises only the last number.
 
 ### 2. Types alone do not catch every invalid record
 
@@ -80,7 +80,7 @@ could not take a new `images` and keep the old `text-search`.
 **Decision, accepted on 2026-12-31:** each package has the version of its contract.
 
 Rust takes the types of two versions as different types, so they do not fit each other. When a
-contract gets a MAJOR version, every contract that uses it needs one too. The packages come from
+contract gets a new version, every contract that uses it needs one too. The packages come from
 crates.io: from two git tags of this repository, even the same version is two packages.
 
 ### 10. A pattern that JavaScript cannot read
@@ -108,9 +108,6 @@ first record.
 - A YAML value of the wrong kind: `true` and `null` are not text
 - A version without three numbers, because Cargo needs them
 - Two names that become one in Rust
-- A breaking change since the last release without a MAJOR version. It names the types and whether
-  the readers or the service go first
-- A MAJOR version of a contract without one for each contract that uses it
 
 ## Not types
 

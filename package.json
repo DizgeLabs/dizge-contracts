@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "lint": "prettier --check package.json tsconfig.json tests packages/*/tests",
+    "lint": "prettier --check --no-error-on-unmatched-pattern package.json tsconfig.json tests packages/*/tests",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts packages/*/tests/*.test.ts"
   },

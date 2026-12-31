@@ -124,6 +124,11 @@ fn only_contract_yaml_is_required() {
 }
 
 #[test]
+fn a_folder_without_a_contract_is_fine() {
+    assert_eq!(listing_of(&folder("none", &[(".gitkeep", "")])), "");
+}
+
+#[test]
 fn the_types_are_in_the_order_of_the_file_names() {
     let names = ["E", "B", "D", "A", "C", "F"];
     let files = names.map(|name| {
@@ -148,6 +153,9 @@ fn the_contracts_of_the_repository_have_no_problems() {
 
     for contract in fs::read_dir(CONTRACTS).expect("the folder exists") {
         let contract = contract.expect("the folder is readable").path();
+        if contract.ends_with(".gitkeep") {
+            continue;
+        }
         let mut folders = vec![contract.join("types")];
         while let Some(folder) = folders.pop() {
             for file in fs::read_dir(folder).expect("a contract has types") {
