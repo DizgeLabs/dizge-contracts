@@ -40,21 +40,21 @@ Filter: { schema: {} }
 
 #![allow(clippy::all, clippy::pedantic, rustdoc::all)]
 
+mod read;
+
+pub use read::schemas;
+
 /// One image.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Image {
     #[serde(rename = "imageId")]
     pub image_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[serde(deserialize_with = "crate::present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<Name>,
     /// Null for a drawing.
     #[serde(rename = "takenAt")]
-    #[serde(deserialize_with = "serde::Deserialize::deserialize")]
     pub taken_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[serde(deserialize_with = "crate::present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<Option<String>>,
 }
 
@@ -72,19 +72,9 @@ pub enum Format {
 
 pub type Filter = serde_json::Value;
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct ResizedData {
     pub id: String,
-}
-
-/// Reads an optional field that is there, so `null` is only fine when its type allows it.
-fn present<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    T: serde::Deserialize<'de>,
-    D: serde::Deserializer<'de>,
-{
-    T::deserialize(deserializer).map(Some)
 }
 "#
     );
@@ -94,13 +84,7 @@ where
 fn a_package_has_the_version_of_its_contract() {
     let mut paint = contract("paint", &[]);
     paint.version = "2.3.4".parse().expect("the version is valid");
-    let images = contract(
-        "big-images",
-        &[
-            ("use", "paint: [Color]"),
-            ("types", "Image: { fields: { color: Color, tags: object } }"),
-        ],
-    );
+    let images = contract("big-images", &[("use", "paint: [Color]")]);
     let contracts = Contracts::from([("paint".to_owned(), paint)]);
 
     assert_eq!(
@@ -117,6 +101,7 @@ publish.workspace = true
 
 [dependencies]
 dizge-contracts-paint = { path = "../paint", version = "2.3.4" }
+jsonschema = { version = "0.68", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -127,20 +112,67 @@ workspace = true
 }
 
 #[test]
-fn a_package_depends_only_on_what_its_code_uses() {
-    let files = [("use", "paint: [Color]"), ("types", "Id: uuid")];
-    let contracts = Contracts::from([("paint".to_owned(), contract("paint", &[]))]);
+fn a_type_with_fields_has_a_reader() {
+    let types = "
+Image:
+  doc: One image.
+  fields: { imageId: uuid, name?: string, format: { enum: [png] } }
+Name: string
+Tags: { open: true, fields: { id: uuid } }
+";
+    let events = "image.resized: { data: ResizedData, subject: id, fields: { id: uuid } }";
+    let files = [
+        ("use", "paint: [Color]"),
+        ("types", types),
+        ("events", events),
+    ];
+    let code = contract("big-images", &files).rust_reader();
+    let (_, own) = code.split_once("    };\n}\n").expect("the macro is first");
 
-    let manifest = contract("images", &files).rust_manifest(&contracts);
+    assert_eq!(
+        own,
+        r#"
+const FILE: &str = "big-images.json";
 
-    assert!(manifest.contains("[dependencies]\n\n[lints]"), "{manifest}");
+/// The JSON Schema of this contract and of each one it uses, by file name.
+pub fn schemas() -> BTreeMap<&'static str, &'static str> {
+    let mut schemas = BTreeMap::from([(FILE, include_str!("schema.json"))]);
+    schemas.extend(dizge_contracts_paint::schemas());
+    schemas
 }
 
-#[test]
-fn a_package_without_optional_fields_has_no_helper() {
-    let types = "A: { fields: { b: string | null } }";
+#[derive(Deserialize)]
+#[serde(remote = "Image", deny_unknown_fields)]
+struct Image_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    #[serde(rename = "imageId")]
+    pub image_id: String,
+    #[serde(default, deserialize_with = "present")]
+    pub name: Option<String>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub format: ImageFormat,
+}
+checked! { Image Image_ }
 
-    assert!(!rust_types(&[("types", types)]).contains("fn present"));
+#[derive(Deserialize)]
+#[serde(remote = "Tags")]
+struct Tags_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub id: String,
+    #[serde(flatten)]
+    pub rest: serde_json::Map<String, serde_json::Value>,
+}
+checked! { Tags Tags_ }
+
+#[derive(Deserialize)]
+#[serde(remote = "ResizedData", deny_unknown_fields)]
+struct ResizedData_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub id: String,
+}
+checked! { ResizedData ResizedData_ }
+"#
+    );
 }
 
 #[test]
@@ -195,12 +227,12 @@ fn an_enum_in_a_field_is_named_after_both() {
 fn an_open_object_keeps_the_fields_it_does_not_name() {
     let types = "A: { open: true, fields: { id: uuid } }";
 
+    assert_line(types, "/// The fields that the contract does not name.");
     assert_line(types, "#[serde(flatten)]");
     assert_line(
         types,
         "pub rest: serde_json::Map<String, serde_json::Value>,",
     );
-    assert!(!rust_types(&[("types", types)]).contains("deny_unknown_fields"));
 }
 
 #[test]

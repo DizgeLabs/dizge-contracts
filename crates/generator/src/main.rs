@@ -41,12 +41,15 @@ fn run() -> Result<(), Box<dyn Error>> {
 fn generate(root: &Path, contracts: &Contracts) -> Result<(), String> {
     for contract in contracts.values() {
         let path = root.join(format!("schemas/{}.json", contract.name));
-        write_file(&path, &format!("{:#}\n", contract.json_schema()))?;
+        let schema = format!("{:#}\n", contract.json_schema());
+        write_file(&path, &schema)?;
 
         let package = root.join("crates/contracts").join(&contract.name);
         let sources = package.join("src");
         fs::create_dir_all(&sources).map_err(|error| refusal(&sources, &error))?;
         write_file(&sources.join("lib.rs"), &contract.rust_types())?;
+        write_file(&sources.join("read.rs"), &contract.rust_reader())?;
+        write_file(&sources.join("schema.json"), &schema)?;
         write_file(
             &package.join("Cargo.toml"),
             &contract.rust_manifest(contracts),

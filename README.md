@@ -122,8 +122,9 @@ the field that says what the event is about.
 
 ## JSON Schema
 
-`schemas/` has a JSON Schema for each contract. It checks what a type of Rust or TypeScript cannot:
-patterns, limits and the rules between fields. The files are generated, so change the YAML instead.
+`schemas/` has a JSON Schema for each contract, and each package has a copy of its own. It checks
+what a type of Rust or TypeScript cannot: patterns, limits and the rules between fields. The files
+are generated, so change the YAML instead.
 
 Each type is under `$defs`. A type of another contract stays in the file of that contract, as in
 `text-search.json#/$defs/SearchRequest`, so give a validator every file.
@@ -136,8 +137,11 @@ generated too, except their `tests/`.
 
 A package has the `version` of its `contract.yaml`, so that has three numbers.
 
-- The types refuse an unknown field, an unknown value and an absent field that is required. They do
-  not check patterns, limits and the rules between fields.
+- An object is checked with its JSON Schema when it is read, also inside another one:
+  `serde_json::from_str::<ImageDto>(text)` refuses `color: sky`. Nothing else has to be called.
+- What a service writes is not checked, and neither is a type without fields that is read on its
+  own, such as `Color`.
+- `schemas()` of each package gives the JSON Schemas as text.
 - `uuid` and `timestamp` are a `String`, so no digit of a timestamp is lost.
 - `note?: string` is an `Option`. `note?: string | null` is an `Option<Option<String>>`: `None` is
   absent, `Some(None)` is null.

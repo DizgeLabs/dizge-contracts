@@ -1,5 +1,7 @@
 //! The Rust package of a contract.
 
+mod read;
+
 use heck::{ToSnakeCase, ToUpperCamelCase};
 use indexmap::IndexMap;
 
@@ -12,45 +14,22 @@ const KEYWORDS: &str = "Self abstract as async await become box break const cont
     priv pub ref return self static struct super trait true try type typeof unsafe unsized use \
     virtual where while yield";
 
-/// Leaves an absent field out, and refuses a null that the type does not allow.
-const OPTIONAL: [&str; 2] = [
-    r#"#[serde(default, skip_serializing_if = "Option::is_none")]"#,
-    r#"#[serde(deserialize_with = "crate::present")]"#,
+/// The fields that an open object has besides its own.
+const REST: [&str; 2] = [
+    "#[serde(flatten)]",
+    "pub rest: serde_json::Map<String, serde_json::Value>,",
 ];
-
-/// Without it serde reads an absent field as null.
-const NULLABLE: &str = r#"#[serde(deserialize_with = "serde::Deserialize::deserialize")]"#;
-
-/// Each package gets its own copy, so no package is needed only for this.
-const PRESENT: &str = "
-/// Reads an optional field that is there, so `null` is only fine when its type allows it.
-fn present<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    T: serde::Deserialize<'de>,
-    D: serde::Deserializer<'de>,
-{
-    T::deserialize(deserializer).map(Some)
-}";
 
 impl Contract {
     /// The `Cargo.toml` of the package.
     #[must_use]
     pub fn rust_manifest(&self, contracts: &Contracts) -> String {
-        let code = self.rust_types();
         let mut dependencies = String::new();
-        let mut add = |package: &str, source: &str| {
-            // Cargo warns about a dependency that the code does not use.
-            if code.contains(&format!("{}::", crate_of(package))) {
-                dependencies.extend([package, " = ", source, "\n"]);
-            }
-        };
         for other in self.uses.keys().filter_map(|name| contracts.get(name)) {
             let (name, version) = (&other.name, &other.version);
             let source = format!(r#"{{ path = "../{name}", version = "{version}" }}"#);
-            add(&package(name), &source);
+            dependencies.extend([&package(name), " = ", &source, "\n"]);
         }
-        add("serde", r#"{ version = "1", features = ["derive"] }"#);
-        add("serde_json", r#""1""#);
 
         let Contract { name, version, .. } = self;
         let package = package(name);
@@ -66,7 +45,10 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-{dependencies}
+{dependencies}jsonschema = {{ version = "0.68", default-features = false }}
+serde = {{ version = "1", features = ["derive"] }}
+serde_json = "1"
+
 [lints]
 workspace = true
 "#
@@ -80,6 +62,7 @@ workspace = true
             format!("//! Generated from contracts/{}. Do not edit.", self.name),
             String::new(),
             "#![allow(clippy::all, clippy::pedantic, rustdoc::all)]".to_owned(),
+            "\nmod read;\n\npub use read::schemas;".to_owned(),
         ];
         for (name, definition) in &self.types {
             code.push(String::new());
@@ -96,9 +79,6 @@ workspace = true
             code.push(String::new());
             code.extend(self.rust_struct(&event.data, &event.fields, false));
         }
-        if code.iter().any(|line| line.contains("crate::present")) {
-            code.push(PRESENT.to_owned());
-        }
         code.push(String::new());
         code.join("\n")
     }
@@ -113,42 +93,41 @@ workspace = true
         let mut lines = Vec::new();
         let mut enums = Vec::new();
         for (field, definition) in fields {
-            let mut held = self.rust_type(definition);
-            if let Some(choices) = &definition.choices {
-                held = format!("{name}{}", field.name.to_upper_camel_case());
-                enums.push(String::new());
-                enums.extend(rust_enum(&held, choices));
-            }
-            let nullable = definition
-                .type_ref
-                .as_ref()
-                .is_some_and(|written| written.nullable);
-            let own_name = rust_name(field.name.to_snake_case());
-
             lines.extend(docs(definition.doc.as_deref()));
-            lines.extend(rename(&field.name, &own_name));
             if field.optional {
-                held = format!("Option<{held}>");
-                lines.extend(OPTIONAL.map(str::to_owned));
-            } else if nullable {
-                lines.push(NULLABLE.to_owned());
+                let absent = r#"#[serde(skip_serializing_if = "Option::is_none")]"#;
+                lines.push(absent.to_owned());
             }
-            lines.push(format!("pub {own_name}: {held},"));
+            lines.extend(self.rust_field(name, field, definition));
+            if let Some(choices) = &definition.choices {
+                enums.push(String::new());
+                enums.extend(rust_enum(&enum_name(name, field), choices));
+            }
         }
         if open {
             lines.push("/// The fields that the contract does not name.".to_owned());
-            lines.push("#[serde(flatten)]".to_owned());
-            lines.push("pub rest: serde_json::Map<String, serde_json::Value>,".to_owned());
+            lines.extend(REST.map(str::to_owned));
         }
 
-        let derives = "Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize";
-        let mut code = vec![format!("#[derive({derives})]")];
-        if !open {
-            code.push("#[serde(deny_unknown_fields)]".to_owned());
-        }
+        let mut code = vec!["#[derive(Debug, Clone, PartialEq, serde::Serialize)]".to_owned()];
         code.extend(block(&format!("pub struct {name}"), &lines));
         code.extend(enums);
         code
+    }
+
+    /// The name and the type of a field.
+    fn rust_field(&self, owner: &str, field: &FieldName, definition: &Definition) -> Vec<String> {
+        let mut held = self.rust_type(definition);
+        if definition.choices.is_some() {
+            held = enum_name(owner, field);
+        }
+        if field.optional {
+            held = format!("Option<{held}>");
+        }
+        let own_name = rust_name(field.name.to_snake_case());
+        let mut lines = Vec::from_iter(rename(&field.name, &own_name));
+        lines.push(format!("pub {own_name}: {held},"));
+        lines
     }
 
     /// What a field or an alias holds. A raw JSON Schema may hold anything.
@@ -181,6 +160,11 @@ workspace = true
         }
         held
     }
+}
+
+/// The enum of a field that writes its own values.
+fn enum_name(owner: &str, field: &FieldName) -> String {
+    format!("{owner}{}", field.name.to_upper_camel_case())
 }
 
 fn package(contract: &str) -> String {
