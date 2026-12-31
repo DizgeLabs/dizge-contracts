@@ -86,7 +86,8 @@ impl Contract {
             schema = json!({ "type": "array", "items": schema });
         }
         if type_ref.nullable {
-            schema = json!({ "anyOf": [schema, { "type": "null" }] });
+            // An `anyOf` would say only that none of the two fits.
+            schema = json!({ "if": { "type": "null" }, "else": schema });
         }
         schema
     }

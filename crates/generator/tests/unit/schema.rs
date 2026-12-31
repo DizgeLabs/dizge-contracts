@@ -326,18 +326,33 @@ fn a_union_accepts_each_of_its_types() {
     );
 }
 
+/// The mistakes in a record of the type `A`.
+fn problems(types: &str, record: &Value) -> Vec<String> {
+    let mut schema = contract("images", &[("types", types)]).json_schema();
+    schema["$ref"] = json!("#/$defs/A");
+    let validator = jsonschema::validator_for(&schema).expect("the schema is valid");
+    let problems = validator.iter_errors(record);
+    problems.map(|problem| problem.to_string()).collect()
+}
+
+#[test]
+fn a_type_that_may_be_null_reports_its_own_mistakes() {
+    let types = format!("{FILES}A: {{ fields: {{ media: Media | null, size: integer | null }} }}");
+    let record = json!({ "media": { "type": "video", "id": 1 }, "size": "big" });
+
+    assert_eq!(
+        problems(&types, &record),
+        [
+            "\"sound\" is a required property",
+            "\"big\" is not of type \"integer\"",
+        ]
+    );
+}
+
 #[test]
 fn a_union_reports_only_the_type_that_was_meant() {
     let types = format!("{FILES}A: {{ oneOf: [Media, Link] }}");
-    let mut schema = contract("images", &[("types", &types)]).json_schema();
-    schema["$ref"] = json!("#/$defs/A");
-    let validator = jsonschema::validator_for(&schema).expect("the schema is valid");
-    let problems = |record: Value| {
-        let problems = validator.iter_errors(&record);
-        problems
-            .map(|problem| problem.to_string())
-            .collect::<Vec<_>>()
-    };
+    let problems = |record: Value| problems(&types, &record);
 
     assert_eq!(
         problems(json!({ "type": "video", "id": 1 })),

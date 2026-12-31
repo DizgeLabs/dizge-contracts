@@ -4,10 +4,9 @@ mod api;
 mod read;
 
 use heck::{ToSnakeCase, ToUpperCamelCase};
-use indexmap::IndexMap;
 
 use crate::contract::{Contract, Contracts};
-use crate::definition::{Choices, Definition, FieldName};
+use crate::definition::{Choices, Definition, FieldName, Fields, Tag};
 use crate::type_ref::TypeRef;
 
 const KEYWORDS: &str = "Self abstract as async await become box break const continue crate do dyn \
@@ -23,6 +22,9 @@ const REST: [&str; 2] = [
     "#[serde(flatten)]",
     "pub rest: serde_json::Map<String, serde_json::Value>,",
 ];
+
+/// Serde only writes such a type. `read.rs` reads it.
+const DERIVES: &str = "#[derive(Debug, Clone, PartialEq, serde::Serialize)]";
 
 impl Contract {
     /// The `Cargo.toml` of the package.
@@ -56,7 +58,10 @@ impl Contract {
             code.push(String::new());
             code.extend(docs(definition.doc.as_deref()));
             if let Some(fields) = &definition.fields {
-                code.extend(self.rust_struct(name, fields, definition.open));
+                let tag = definition.tag.as_ref();
+                code.extend(self.rust_struct(name, tag, fields, definition.open));
+            } else if let Some(names) = &definition.one_of {
+                code.extend(rust_union(name, names));
             } else if let Some(choices) = &definition.choices {
                 code.extend(rust_enum(name, choices));
             } else {
@@ -67,7 +72,7 @@ impl Contract {
             if let Some(fields) = &event.fields {
                 code.push(String::new());
                 code.extend(docs(event.doc.as_deref()));
-                code.extend(self.rust_struct(&event.data, fields, false));
+                code.extend(self.rust_struct(&event.data, None, fields, false));
             }
             code.extend(api::event(name, event));
         }
@@ -81,7 +86,8 @@ impl Contract {
     fn rust_struct(
         &self,
         name: &str,
-        fields: &IndexMap<FieldName, Definition>,
+        tag: Option<&Tag>,
+        fields: &Fields,
         open: bool,
     ) -> Vec<String> {
         let mut lines = Vec::new();
@@ -103,7 +109,10 @@ impl Contract {
             lines.extend(REST.map(str::to_owned));
         }
 
-        let mut code = vec!["#[derive(Debug, Clone, PartialEq, serde::Serialize)]".to_owned()];
+        let mut code = vec![DERIVES.to_owned()];
+        if let Some(Tag { field, value }) = tag {
+            code.push(format!("#[serde(tag = {field:?}, rename = {value:?})]"));
+        }
         code.extend(block(&format!("pub struct {name}"), &lines));
         code.extend(enums);
         code
@@ -184,6 +193,17 @@ fn rust_enum(name: &str, Choices(values): &Choices) -> Vec<String> {
     code
 }
 
+/// An enum with a variant for each type. It is written as the type it holds.
+fn rust_union(name: &str, names: &[String]) -> Vec<String> {
+    let lines: Vec<_> = names
+        .iter()
+        .map(|name| format!("{name}({name}),"))
+        .collect();
+    let mut code = vec![DERIVES.to_owned(), "#[serde(untagged)]".to_owned()];
+    code.extend(block(&format!("pub enum {name}"), &lines));
+    code
+}
+
 pub(crate) fn block(start: &str, lines: &[String]) -> Vec<String> {
     if lines.is_empty() {
         return vec![format!("{start} {{}}")];
@@ -216,8 +236,11 @@ fn rename(name: &str, own_name: &str) -> Option<String> {
     (name != own_name).then(|| format!("#[serde(rename = {name:?})]"))
 }
 
-/// `type` is a word of Rust itself, so a field of that name is `type_`.
+/// `type` is a word of Rust itself, so a field of that name is `type_`. The value `2` is `_2`.
 fn rust_name(mut name: String) -> String {
+    if name.starts_with(|first: char| first.is_ascii_digit()) {
+        name.insert(0, '_');
+    }
     if KEYWORDS.split_whitespace().any(|keyword| keyword == name) {
         name.push('_');
     }

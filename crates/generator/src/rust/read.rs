@@ -1,10 +1,10 @@
 //! The `read.rs` of a package. It checks every record that Rust reads.
 
-use indexmap::IndexMap;
+use std::slice;
 
 use super::{REST, block, crate_of, package};
 use crate::contract::Contract;
-use crate::definition::{Definition, FieldName};
+use crate::definition::{Fields, Tag};
 
 /// The part that is the same in every package.
 const START: &str = include_str!("../../templates/rust/read.rs");
@@ -38,12 +38,15 @@ impl Contract {
 
         for (name, definition) in &self.types {
             if let Some(fields) = &definition.fields {
-                code.extend(self.reader(name, fields, definition.open));
+                let tag = definition.tag.as_ref();
+                code.extend(self.reader(name, tag, fields, definition.open));
+            } else if let Some(names) = &definition.one_of {
+                code.extend(self.union_reader(name, names));
             }
         }
         for event in self.events.values() {
             if let Some(fields) = &event.fields {
-                code.extend(self.reader(&event.data, fields, false));
+                code.extend(self.reader(&event.data, None, fields, false));
             }
         }
         code.push(String::new());
@@ -51,12 +54,7 @@ impl Contract {
     }
 
     /// A second struct with the same fields. Serde fills it, but gives the first one back.
-    fn reader(
-        &self,
-        name: &str,
-        fields: &IndexMap<FieldName, Definition>,
-        open: bool,
-    ) -> Vec<String> {
+    fn reader(&self, name: &str, tag: Option<&Tag>, fields: &Fields, open: bool) -> Vec<String> {
         let mut lines = Vec::new();
         for (field, definition) in fields {
             let attribute = if field.optional { OPTIONAL } else { REQUIRED };
@@ -73,7 +71,31 @@ impl Contract {
             format!("#[serde(remote = \"{name}\"{strict})]"),
         ];
         code.extend(block(&format!("struct {name}_"), &lines));
-        code.push(format!("checked! {{ {name} {name}_ }}"));
+        code.push(match tag {
+            Some(tag) => format!("tagged! {{ {name} {name}_ {:?} }}", tag.field),
+            None => format!("checked! {{ {name} {name}_ }}"),
+        });
+        code
+    }
+
+    /// Says for each value of the tag which variant it is. A union in it has several values.
+    fn union_reader(&self, name: &str, names: &[String]) -> Vec<String> {
+        let objects = self.objects_of(names);
+        let mut tags = objects.iter().filter_map(|(_, object)| object.tag.as_ref());
+        let field = tags.next().map_or("", |tag| &tag.field);
+
+        let mut lines = vec![format!("{name} {field:?}:")];
+        for variant in names {
+            let objects = self.objects_of(slice::from_ref(variant)).into_iter();
+            let values = objects.map(|(_, object)| match &object.tag {
+                Some(tag) => format!("Some({:?})", tag.value),
+                None => "None".to_owned(),
+            });
+            let values: Vec<_> = values.collect();
+            lines.push(format!("{} => {variant},", values.join(" | ")));
+        }
+        let mut code = vec![String::new()];
+        code.extend(block("one_of!", &lines));
         code
     }
 }

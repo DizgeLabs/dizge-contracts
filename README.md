@@ -4,9 +4,9 @@ The shapes dizge services exchange: HTTP bodies, operations, events and error co
 YAML, the wire is JSON.
 
 **Status:** there is no contract yet, they are added one by one. The generator does not write `tag`
-and `oneOf` in Rust and TypeScript yet. Everything else it checks and generates: JSON Schemas, and
-types, operations, events and error codes in both languages.
-[docs/hard-cases.md](docs/hard-cases.md) lists what the tool has to get right.
+and `oneOf` in TypeScript yet. Everything else it checks and generates: JSON Schemas, and types,
+operations, events and error codes in both languages. [docs/hard-cases.md](docs/hard-cases.md) lists
+what the tool has to get right.
 
 ## Layout
 
@@ -185,10 +185,17 @@ A package has the `version` of its `contract.yaml`, so that has three numbers.
 - `note?: string` is an `Option`. `note?: string | null` is an `Option<Option<String>>`: `None` is
   absent, `Some(None)` is null.
 - An `enum` written in a field is named after both, such as `ImageDtoFormat`.
-- A word that Rust keeps for itself ends with `_`: `type` is `type_`.
+- A `oneOf` is an enum with a variant for each type it names, so a `match` tells them apart:
+  `Media::Photo(photo)`. A `oneOf` in it keeps its own enum:
+  `Media::Drawing(Drawing::Sketch(sketch))`.
+- The struct of a type has no field for its `tag`. The tag is written with the other fields, and a
+  record with another one is refused.
+- A word that Rust keeps for itself ends with `_`: `type` is `type_`. A name that starts with a digit
+  gets a `_` in front: the value `2` is `_2`.
 - `operations::GET_IMAGE` has the `method` and the `path` of an operation, `errors::IMAGE_NOT_FOUND`
   the `code` and the `status` of an error.
 - `ImageResizedData::TYPE` is the `type` of the event with this data, and `subject()` its subject.
+  It is not the `tag` of the data.
 
 ## TypeScript
 

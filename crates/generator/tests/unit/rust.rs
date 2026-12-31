@@ -221,6 +221,12 @@ workspace = true
     );
 }
 
+/// What a `read.rs` has after the part that is the same in every package.
+fn own_part_of(code: &str) -> &str {
+    let start = code.find("\nconst FILE").expect("the fixed part is first");
+    &code[start..]
+}
+
 #[test]
 fn a_type_with_fields_has_a_reader() {
     let types = "
@@ -237,7 +243,7 @@ Tags: { open: true, fields: { id: uuid } }
         ("events", events),
     ];
     let code = contract("big-images", &files).rust_reader();
-    let (_, own) = code.split_once("    };\n}\n").expect("the macro is first");
+    let own = own_part_of(&code);
 
     assert_eq!(
         own,
@@ -285,6 +291,78 @@ checked! { ResizedData ResizedData_ }
     );
 }
 
+const FILES: &str = "
+Image: { tag: { type: image }, fields: { id: uuid } }
+Video: { tag: { type: video }, open: true, fields: {} }
+Link: { fields: { url: string } }
+Media: { doc: Seen or played., oneOf: [Image, Video] }
+File: { oneOf: [Media, Link] }
+";
+
+fn assert_parts(code: &str, parts: &[&str]) {
+    for part in parts {
+        assert!(code.contains(part), "no{part}in:\n{code}");
+    }
+}
+
+#[test]
+fn a_union_is_an_enum_of_its_types() {
+    assert_parts(
+        &rust_types(&[("types", FILES)]),
+        &[
+            "
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(tag = \"type\", rename = \"image\")]
+pub struct Image {
+    pub id: String,
+}
+",
+            "
+/// Seen or played.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(untagged)]
+pub enum Media {
+    Image(Image),
+    Video(Video),
+}
+",
+            "
+pub enum File {
+    Media(Media),
+    Link(Link),
+}
+",
+        ],
+    );
+}
+
+#[test]
+fn a_union_is_read_by_its_tag() {
+    let code = contract("big-images", &[("types", FILES)]).rust_reader();
+
+    assert_parts(
+        own_part_of(&code),
+        &[
+            "\ntagged! { Image Image_ \"type\" }\n",
+            "\nchecked! { Link Link_ }\n",
+            "
+one_of! {
+    Media \"type\":
+    Some(\"image\") => Image,
+    Some(\"video\") => Video,
+}
+",
+            "
+one_of! {
+    File \"type\":
+    Some(\"image\") | Some(\"video\") => Media,
+    None => Link,
+}
+",
+        ],
+    );
+}
+
 #[test]
 fn each_type_of_the_notation_has_one_in_rust() {
     for (written, rust) in [
@@ -310,7 +388,7 @@ fn each_type_of_the_notation_has_one_in_rust() {
 fn a_name_that_rust_does_not_take_is_changed() {
     let types = "
 A: { fields: { type: B, self: uuid, x-image.id: uuid } }
-B: { enum: [self, two-words, 'a\"b'] }
+B: { enum: [self, two-words, 'a\"b', '2', 3d] }
 ";
 
     assert_line(types, r#"#[serde(rename = "type")]"#);
@@ -323,6 +401,9 @@ B: { enum: [self, two-words, 'a\"b'] }
     assert_line(types, r#"#[serde(rename = "two-words")]"#);
     assert_line(types, "TwoWords,");
     assert_line(types, r#"#[serde(rename = "a\"b")]"#);
+    assert_line(types, r#"#[serde(rename = "2")]"#);
+    assert_line(types, "_2,");
+    assert_line(types, "_3d,");
 }
 
 #[test]

@@ -10,7 +10,7 @@ function reader(name) {
         if (validate(value)) {
             return value;
         }
-        // "if" only repeats that a rule of a `when` table was broken.
+        // "if" only repeats that the schema in its "then" or "else" was broken.
         const errors = validate.errors.filter(({ keyword }) => keyword !== "if");
         throw new Error(errors.map(problem).join("\n"));
     };

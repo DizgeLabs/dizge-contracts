@@ -41,6 +41,16 @@ fn check(validator: &Validator, record: &impl Serialize) -> Result<(), String> {
     Err(problems.join("\n"))
 }
 
+/// Reads any JSON and checks it, before its type is known.
+fn checked_json<'de, D: Deserializer<'de>>(
+    deserializer: D,
+    validator: &Validator,
+) -> Result<Value, D::Error> {
+    let record = Value::deserialize(deserializer)?;
+    check(validator, &record).map_err(D::Error::custom)?;
+    Ok(record)
+}
+
 /// Reads an optional field that is there, so `null` is only fine when its type allows it.
 fn present<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>
 where
@@ -75,6 +85,43 @@ macro_rules! checked {
                 let record = $fields::deserialize(Object(deserializer))?;
                 check(&VALIDATOR, &record).map_err(D::Error::custom)?;
                 Ok(record)
+            }
+        }
+    };
+}
+
+/// The struct does not have the tag, so the tag is checked and taken out before serde fills it.
+macro_rules! tagged {
+    ($type:ident $fields:ident $tag:literal) => {
+        impl<'de> Deserialize<'de> for $type {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                static VALIDATOR: LazyLock<Validator> =
+                    LazyLock::new(|| validator(stringify!($type)));
+                let mut record = checked_json(deserializer, &VALIDATOR)?;
+                if let Value::Object(fields) = &mut record {
+                    fields.remove($tag);
+                }
+                $fields::deserialize(record).map_err(D::Error::custom)
+            }
+        }
+    };
+}
+
+/// Reads the type that the tag names.
+macro_rules! one_of {
+    ($type:ident $tag:literal: $($value:pat => $variant:ident,)+) => {
+        impl<'de> Deserialize<'de> for $type {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                static VALIDATOR: LazyLock<Validator> =
+                    LazyLock::new(|| validator(stringify!($type)));
+                let record = checked_json(deserializer, &VALIDATOR)?;
+                match record.get($tag).and_then(Value::as_str) {
+                    $($value => {
+                        let record = $variant::deserialize(record).map_err(D::Error::custom)?;
+                        Ok($type::$variant(record))
+                    })+
+                    _ => Err(D::Error::custom("the schema has another tag")),
+                }
             }
         }
     };
