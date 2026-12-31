@@ -15,7 +15,10 @@ Read these in order. Each builds on the one before, and all use the same example
    announced
 6. [Change a contract](change-a-contract.md): the version, and which service goes first
 
-One more, for when you need it: [Use the types of another contract](use-another-contract.md).
+Two more, for when you need them:
+
+- [Use the types of another contract](use-another-contract.md)
+- [A part that the code chooses](a-part-that-the-code-chooses.md): one type around many others
 
 ## You use a contract
 
@@ -53,6 +56,7 @@ Each contract also has pages of its own. They say what it is for and show its JS
 | `open: true` | Unknown fields are welcome | [Objects with unknown fields](describe-an-object.md#objects-with-unknown-fields) |
 | `schema` | A piece of plain JSON Schema | [When the YAML is not enough](describe-an-object.md#when-the-yaml-is-not-enough) |
 | `oneOf`, `tag` | One of several types; the field that says which | [One of several types](one-of-several-types.md) |
+| `of: T` | A type that only the code names | [A part that the code chooses](a-part-that-the-code-chooses.md) |
 | `when`, `absent` | What the other fields hold, for each value of one field | [Rules between fields](rules-between-fields.md) |
 | `atMostOne` | Only one of these fields may have a value | [At most one of several fields](rules-between-fields.md#at-most-one-of-several-fields) |
 | `http`, `query`, `body`, `returns` | One call of the HTTP API | [Operations](operations-events-and-errors.md#operations) |

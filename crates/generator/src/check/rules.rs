@@ -48,6 +48,7 @@ impl Check<'_> {
         }
         if let Some(fields) = &definition.fields {
             self.tag(place, definition, fields);
+            self.of(place, definition, fields);
             self.when(place, definition, fields);
             self.at_most_one(place, definition, fields);
         }
@@ -100,6 +101,7 @@ impl Check<'_> {
 
         let object = [
             ("tag", definition.tag.is_some()),
+            ("of", definition.of.is_some()),
             ("when", !definition.when.is_empty()),
             ("atMostOne", !definition.at_most_one.is_empty()),
             ("open", definition.open),
@@ -168,15 +170,18 @@ impl Check<'_> {
         }
     }
 
-    /// Finds `$ref: "#/$defs/Name"` at any depth.
+    /// Finds `$ref: "#/$defs/Name"` at any depth. Rust and TypeScript do not always
+    /// agree on where the other references lead.
     fn schema(&mut self, place: &str, schema: &Value) {
         match schema {
             Value::Object(keys) => {
                 for (key, value) in keys {
-                    if key == "$ref"
-                        && let Some(target) = value.as_str()
-                    {
-                        self.schema_ref(place, target);
+                    match (key.as_str(), value.as_str()) {
+                        ("$ref", Some(target)) => self.schema_ref(place, target),
+                        ("$dynamicRef" | "$recursiveRef", Some(_)) => {
+                            self.report(place, &format!("write `$ref` instead of `{key}`"));
+                        }
+                        _ => {}
                     }
                     self.schema(place, value);
                 }
@@ -207,8 +212,9 @@ impl Check<'_> {
 
     fn schema_ref(&mut self, place: &str, target: &str) {
         let name = target.strip_prefix("#/$defs/");
-        if name.is_none_or(|name| !self.contract.types.contains_key(name)) {
-            self.report(place, &format!("`$ref: {target}` leads to no type"));
+        match name.filter(|name| self.contract.types.contains_key(*name)) {
+            Some(name) => self.complete(place, name),
+            None => self.report(place, &format!("`$ref: {target}` leads to no type")),
         }
     }
 }

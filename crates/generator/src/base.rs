@@ -46,7 +46,7 @@ pub fn base_of<'a>(
     loop {
         let name = type_ref.name.as_str();
         lists += usize::from(type_ref.list);
-        if BUILT_IN.contains(&name) {
+        if BUILT_IN.contains(&name) || contract.is_parameter(name) {
             return Some(Base {
                 name,
                 lists,

@@ -113,6 +113,35 @@ The field that tells them apart in the JSON, here `type`, is not in the struct. 
 write and checked when you read, so you cannot get it wrong. When the contract gets a third type, this
 `match` does not compile until you handle it.
 
+## A type with a `<T>`
+
+Some types leave a part open, and you say what it is. What a search found can be anything, here the names of
+images:
+
+```rust
+use dizge_contracts_images::SearchAnswer;
+
+fn main() -> Result<(), serde_json::Error> {
+    let json = r#"{ "best": "beach", "others": ["sea"], "total": 2 }"#;
+    let answer: SearchAnswer<String> = serde_json::from_str(json)?;
+    assert_eq!(answer.others, ["sea"]);
+
+    let numbers = serde_json::from_str::<SearchAnswer<i64>>(json);
+    assert!(numbers.is_err());
+    Ok(())
+}
+```
+
+Your type reads its own part and refuses what does not fit. The contract checks the rest, such as that `total`
+is not below 0. To write such a type, yours only needs `Serialize`. To read it, it needs `Deserialize` too.
+
+`SearchAnswer` has a rule for what is around the `T`: at most 50 `others`. Types with such a rule are read in
+two steps, and that has three effects:
+
+- The `T` needs texts of its own, a `String` and not a `&str`.
+- Its whole numbers have to fit in an `i64` or a `u64`.
+- A field that is in the JSON twice is not refused, neither in the `T` nor around it. The last one counts.
+
 ## Operations, errors and events
 
 The rest of the contract is there as constants, so no path and no code is typed by hand:
@@ -169,7 +198,7 @@ The comment of an operation says what it answers. For `page of ImageDto`,
 | A list | `Vec` |
 | A type in a field of its own type | A `Box`: `Option<Box<ImageVersion>>` |
 | A list of allowed values | An `enum`. Without a name in the contract it is named after its type and field: `ResizeJobStatus`. |
-| A type for unknown fields too, marked `open` | A field `rest` holds them. They are written again with the others. |
+| A type for unknown fields too, marked `open` | A field `rest` holds them. They are written again with the others. Writing fails when `rest` has a field that the contract names. |
 | Any JSON | `serde_json::Value` |
 | A name that Rust keeps for itself, such as `type` | `type_` |
 | A name that begins with a digit, such as `2x` | `_2x` |

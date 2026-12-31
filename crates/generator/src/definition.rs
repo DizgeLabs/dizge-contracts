@@ -50,6 +50,8 @@ pub struct Definition {
     pub one_of: Option<Vec<String>>,
 
     pub tag: Option<Tag>,
+    /// The letter that stands for a type that the code chooses, such as `T`.
+    pub of: Option<String>,
     pub fields: Option<Fields>,
     pub when: When,
     pub at_most_one: Vec<String>,

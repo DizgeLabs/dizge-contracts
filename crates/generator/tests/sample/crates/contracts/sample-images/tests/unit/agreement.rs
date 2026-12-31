@@ -98,9 +98,9 @@ fn assert_agree<T: DeserializeOwned>(name: &str, record: &Value, answers: &mut V
 }
 
 macro_rules! assert_agree {
-    ($($type:ident: $record:expr,)+) => {{
+    ($($type:ident $(<$of:ty>)?: $record:expr,)+) => {{
         let mut answers = Vec::new();
-        $(assert_agree::<$type>(stringify!($type), &$record, &mut answers);)+
+        $(assert_agree::<$type $(<$of>)?>(stringify!($type), &$record, &mut answers);)+
         answers
     }};
 }
@@ -116,6 +116,7 @@ fn rust_and_the_json_schema_agree() {
 
     let answers = assert_agree! {
         CreateImageRequest: json!({ "name": "beach", "media": photo, "metadata": metadata }),
+        Draft<Value>: json!({ "content": image(), "earlier": ["sea"], "preview": size() }),
         Drawing: json!({ "type": "sketch" }),
         FilterByTag: json!({ "tag": "sea" }),
         Folder: json!({ "name": "2026", "folders": [folder], "imageIds": null }),
@@ -138,6 +139,7 @@ fn rust_and_the_json_schema_agree() {
         RenameImageRequest: json!({ "name": "beach", "note": "Summer" }),
         ResizeAttempt: json!({ "error": "timeout", "retryAt": TIME }),
         ResizeJob: json!({ "status": "done", "finishedAt": TIME, "error": null }),
+        SearchAnswer<Value>: json!({ "best": image(), "others": ["sea"], "total": 2 }),
         SearchImagesRequest: json!({
             "search": { "text": "sea", "order": "newest" },
             "without": ["sun"],

@@ -55,6 +55,18 @@ impl Contract {
         Some(owner)
     }
 
+    /// Whether `name` is the letter of an `of`, such as `T`.
+    pub(crate) fn is_parameter(&self, name: &str) -> bool {
+        let mut types = self.types.values();
+        types.any(|definition| definition.of.as_deref() == Some(name))
+    }
+
+    /// What code writes after the name of the type: `<T>`, or nothing without an `of`.
+    pub(crate) fn parameter(&self, name: &str) -> String {
+        let of = self.types.get(name).and_then(|it| it.of.as_ref());
+        of.map_or_else(String::new, |of| format!("<{of}>"))
+    }
+
     /// The objects that `oneOf` leads to. A union in it stands for its own objects.
     pub(crate) fn objects_of<'a>(&'a self, one_of: &'a [String]) -> Vec<(&'a str, &'a Definition)> {
         let mut objects = Vec::new();

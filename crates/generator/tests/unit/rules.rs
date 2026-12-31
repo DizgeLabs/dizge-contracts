@@ -262,7 +262,7 @@ fn a_ref_in_a_schema_names_a_type() {
   schema:
     items: { $ref: "#/$defs/A" }
     anyOf: [{ $ref: "#/$defs/B" }, { $ref: "#/$defs/string" }, { $ref: A }]
-    properties: { $ref: { type: string } }
+    properties: { $ref: { type: string }, $dynamicRef: { type: string } }
 "##;
 
     assert_eq!(
@@ -477,6 +477,25 @@ fn a_table_tells_the_text_null_from_null() {
         problems_of_types(&types("Mode | null")),
         [
             "A.when.mode: `null` would be the text and null; give the value of the `enum` another name"
+        ]
+    );
+}
+
+/// With C and E, TypeScript calls itself until it stops with an error, and Rust reads the JSON.
+#[test]
+fn a_schema_names_a_type_only_with_ref() {
+    let types = "\
+A: { fields: { id: uuid } }
+B: { schema: { $ref: '#/$defs/A' } }
+C: { schema: { type: array, items: { $dynamicRef: '#/$defs/A' } } }
+D: { schema: { $dynamicAnchor: here, items: { $dynamicRef: '#here' } } }
+E: { schema: { $recursiveRef: '#' } }";
+    assert_eq!(
+        problems_of_types(types),
+        [
+            "C: write `$ref` instead of `$dynamicRef`",
+            "D: write `$ref` instead of `$dynamicRef`",
+            "E: write `$ref` instead of `$recursiveRef`",
         ]
     );
 }

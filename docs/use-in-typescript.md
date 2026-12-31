@@ -92,6 +92,31 @@ When the contract gets a third type, this function does not compile until you ha
 Some choices have one type without that field. Look for the field itself then:
 `if ("type" in media)`.
 
+## A type with a `<T>`
+
+Some types leave a part open, and you say what it is. What a search found can be anything. `readSearchAnswer`
+checks what is around it and returns the part as `unknown`, so read that yourself:
+
+```ts
+import { readSearchAnswer, readUploadedFile } from "dizge-contracts-images";
+import type { SearchAnswer, UploadedFile } from "dizge-contracts-images";
+
+const json = '{ "best": null, "others": [{ "type": "file", "fileName": "beach.png" }], "total": 1 }';
+const answer = readSearchAnswer(JSON.parse(json));
+const files = answer.others.map((other) => readUploadedFile(other));
+console.log(files);
+
+const nothing: SearchAnswer<UploadedFile> = { best: null, others: [], total: 0 };
+console.log(nothing.total);
+```
+
+```text
+[ { type: 'file', fileName: 'beach.png' } ]
+0
+```
+
+When you write such a value, as in the last lines, you name the type and TypeScript checks all of it.
+
 ## Operations, errors and events
 
 The rest of the contract is there as constants, so no path and no code is typed by hand:

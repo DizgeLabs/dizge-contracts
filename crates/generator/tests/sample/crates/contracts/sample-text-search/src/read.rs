@@ -1,7 +1,7 @@
 //! Generated from contracts/sample-text-search. Do not edit.
 //! Reads each type, then checks it with its JSON Schema.
 
-#![allow(non_camel_case_types, unused)]
+#![allow(non_camel_case_types, non_snake_case, unused)]
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -91,6 +91,23 @@ macro_rules! text {
     };
 }
 
+/// Writes the unknown fields of an open type. With the name of a known one, the JSON would have it twice.
+macro_rules! rest {
+    ($write:ident $($name:literal)*) => {
+        pub(super) fn $write<S: serde::Serializer>(
+            rest: &serde_json::Map<String, Value>,
+            serializer: S,
+        ) -> Result<S::Ok, S::Error> {
+            let names: &[&str] = &[$($name),*];
+            if let Some(name) = names.iter().find(|name| rest.contains_key(**name)) {
+                let problem = format!("`{name}` is in `rest`, but the contract names it");
+                return Err(serde::ser::Error::custom(problem));
+            }
+            rest.serialize(serializer)
+        }
+    };
+}
+
 macro_rules! checked {
     ($type:ident $fields:ident) => {
         impl<'de> Deserialize<'de> for $type {
@@ -117,6 +134,31 @@ macro_rules! tagged {
                     fields.remove($tag);
                 }
                 $fields::deserialize(record).map_err(D::Error::custom)
+            }
+        }
+    };
+}
+
+/// The contract has no rule for what is around the `T`, so serde alone reads it.
+macro_rules! plain {
+    ($type:ident<$of:ident> $fields:ident) => {
+        impl<'de, $of: Deserialize<'de>> Deserialize<'de> for $type<$of> {
+            fn deserialize<__D: Deserializer<'de>>(deserializer: __D) -> Result<Self, __D::Error> {
+                $fields::deserialize(Object(deserializer))
+            }
+        }
+    };
+}
+
+/// The schema checks everything around the `T`. The type that the code chose reads the `T` itself.
+macro_rules! generic {
+    ($type:ident<$of:ident> $fields:ident) => {
+        impl<'de, $of: Deserialize<'de>> Deserialize<'de> for $type<$of> {
+            fn deserialize<__D: Deserializer<'de>>(deserializer: __D) -> Result<Self, __D::Error> {
+                static VALIDATOR: LazyLock<Validator> =
+                    LazyLock::new(|| validator(stringify!($type)));
+                let record = checked_json(deserializer, &VALIDATOR)?;
+                $fields::deserialize(record).map_err(__D::Error::custom)
             }
         }
     };

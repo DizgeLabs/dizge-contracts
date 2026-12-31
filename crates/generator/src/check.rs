@@ -3,6 +3,7 @@
 mod between;
 mod endless;
 mod names;
+mod of;
 mod rules;
 mod union;
 
@@ -16,6 +17,8 @@ use crate::type_ref::TypeRef;
 struct Check<'a> {
     contracts: &'a Contracts,
     contract: &'a Contract,
+    /// The `of` of the type that is looked at.
+    parameter: Option<&'a str>,
     problems: Vec<String>,
 }
 
@@ -81,7 +84,9 @@ impl Check<'_> {
         for (name, definition) in &self.contract.types {
             self.type_name(name, name);
             self.named(name, definition);
+            self.parameter = definition.of.as_deref();
             self.definition(name, definition);
+            self.parameter = None;
         }
     }
 
@@ -119,6 +124,7 @@ impl Check<'_> {
         let mut seen = HashSet::new();
         for (name, event) in &self.contract.events {
             let data = &event.data;
+            self.complete(name, data);
             if !seen.insert(data) {
                 self.report(name, &format!("another event has `{data}` too"));
             }
@@ -204,6 +210,7 @@ impl Check<'_> {
         if !self.is_type(name) {
             self.report(place, &format!("there is no type `{name}`"));
         }
+        self.complete(place, name);
     }
 
     fn type_name(&mut self, place: &str, name: &str) {
@@ -226,6 +233,7 @@ impl Check<'_> {
     fn is_type(&self, name: &str) -> bool {
         let mut used = self.contract.uses.values().flatten();
         BUILT_IN.contains(&name)
+            || self.parameter == Some(name)
             || self.contract.types.contains_key(name)
             || used.any(|used| used == name)
     }
@@ -239,6 +247,7 @@ pub fn problems_of(contracts: &Contracts) -> Vec<String> {
         let mut check = Check {
             contracts,
             contract,
+            parameter: None,
             problems: Vec::new(),
         };
         check.name();

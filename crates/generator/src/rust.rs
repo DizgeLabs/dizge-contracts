@@ -24,12 +24,9 @@ const MANIFEST: &str = include_str!("../templates/rust/manifest.toml");
 const README: &str = include_str!("../templates/rust/readme.md");
 
 /// The fields that an open object has besides its own.
-const REST: [&str; 2] = [
-    "#[serde(flatten)]",
-    "pub rest: serde_json::Map<String, serde_json::Value>,",
-];
+const REST: &str = "pub rest: serde_json::Map<String, serde_json::Value>,";
 
-/// Serde only writes the types. `read.rs` reads them.
+/// Serde only writes the types. `read.rs` reads them, and looks at `rest` before it is written.
 const DERIVES: &str = "#[derive(Debug, Clone, PartialEq, serde::Serialize)]";
 
 impl Contract {
@@ -143,14 +140,20 @@ impl Contract {
         }
         if open {
             lines.push("/// The fields that the contract does not name.".to_owned());
-            lines.extend(REST.map(str::to_owned));
+            lines.push(format!(
+                "#[serde(flatten, serialize_with = \"read::rest_of_{name}\")]"
+            ));
+            lines.push(REST.to_owned());
         }
 
         let mut code = vec![DERIVES.to_owned()];
         if let Some(Tag { field, value }) = tag {
             code.push(format!("#[serde(tag = {field:?}, rename = {value:?})]"));
         }
-        code.extend(block(&format!("pub struct {name}"), &lines));
+        code.extend(block(
+            &format!("pub struct {name}{}", self.parameter(name)),
+            &lines,
+        ));
         code.extend(enums);
         code
     }

@@ -5,6 +5,7 @@ mod contract;
 mod definition;
 mod endless;
 mod names;
+mod of;
 mod operation;
 mod rules;
 mod rust;

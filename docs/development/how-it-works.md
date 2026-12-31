@@ -31,7 +31,8 @@ both languages**. No rule is written by hand for each language.
 
 - **Rust:** serde first reads the JSON into the struct, which finds unknown and missing fields. The
   generated code then checks the result with the schema. This is part of `Deserialize`, so nobody can
-  forget it.
+  forget it. A type with a `<T>` and no rule for what is around it needs no second check, so serde alone
+  reads it.
 - **TypeScript:** `ajv` checks the JSON with the same schema, in the functions `read...`.
 
 ## After a change
@@ -85,6 +86,11 @@ version.
 package for all, a service could not take a new `images` and keep the old `text-search`. With one for each
 topic, there would soon be too many to keep track of, so a topic is only a
 [part](../write-a-contract.md#parts) of a contract.
+
+**A type with [`of`](../a-part-that-the-code-chooses.md) is used only by code.** A contract could name its `T`
+too, as in `SearchAnswer<ImageDto>`. No contract has needed that so far. The JSON Schema allows anything in
+place of the `T`, and that is why the function `read...` in TypeScript returns `unknown` there. It would be
+wrong to promise more than was checked.
 
 **A type is never copied into another contract.** A copy becomes a second type that looks the same and
 does not fit. A contract names what it [takes from another](../use-another-contract.md) instead.

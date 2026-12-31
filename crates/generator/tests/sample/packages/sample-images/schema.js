@@ -54,6 +54,30 @@ export default {
       ],
       "additionalProperties": false
     },
+    "Draft": {
+      "type": "object",
+      "properties": {
+        "content": {},
+        "earlier": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "preview": {
+          "$ref": "#/$defs/ImageSize"
+        }
+      },
+      "required": [
+        "content",
+        "preview"
+      ],
+      "additionalProperties": false,
+      "description": "Something that is not saved yet."
+    },
     "ImageDto": {
       "type": "object",
       "properties": {
@@ -771,6 +795,33 @@ export default {
           }
         }
       ]
+    },
+    "SearchAnswer": {
+      "type": "object",
+      "properties": {
+        "best": {
+          "if": {
+            "type": "null"
+          },
+          "else": {}
+        },
+        "others": {
+          "type": "array",
+          "items": {},
+          "maxItems": 50
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "best",
+        "others",
+        "total"
+      ],
+      "additionalProperties": false,
+      "description": "What a search found."
     },
     "SearchImagesRequest": {
       "type": "object",

@@ -276,3 +276,17 @@ fn an_event_may_have_the_data_of_a_type() {
     assert_eq!(code.matches("export const readImage ").count(), 1);
     assert!(code.contains("\"image.added\": readImage,"), "{code}");
 }
+
+#[test]
+fn a_part_that_the_code_chooses_is_a_parameter() {
+    let types = "Page: { of: T, fields: { items: 'T[]', best: T | null, next?: T } }";
+    let images = contract("images", &[("types", types)]);
+
+    assert_parts(
+        &images.typescript_types(),
+        &[
+            "export interface Page<T> {\n    items: T[];\n    best: T | null;\n    next?: T;\n}",
+            "export function readPage(value: unknown): Page<unknown>;",
+        ],
+    );
+}

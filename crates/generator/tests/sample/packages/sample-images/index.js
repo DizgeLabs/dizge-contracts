@@ -46,6 +46,7 @@ function problem({ instancePath, keyword, message, params, parentSchema }) {
 
 export const readFolder = reader("Folder");
 export const readCreateImageRequest = reader("CreateImageRequest");
+export const readDraft = reader("Draft");
 export const readImageDto = reader("ImageDto");
 export const readImageStatus = reader("ImageStatus");
 export const readImageError = reader("ImageError");
@@ -57,6 +58,7 @@ export const readMetadata = reader("Metadata");
 export const readOddNames = reader("OddNames");
 export const readPreviewRequest = reader("PreviewRequest");
 export const readResizeAttempt = reader("ResizeAttempt");
+export const readSearchAnswer = reader("SearchAnswer");
 export const readSearchImagesRequest = reader("SearchImagesRequest");
 export const readUpdateImageRequest = reader("UpdateImageRequest");
 export const readDrawing = reader("Drawing");

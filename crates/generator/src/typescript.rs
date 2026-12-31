@@ -70,8 +70,14 @@ impl Contract {
             "\n// Each returns the value, or throws an error that names every problem.".to_owned(),
         );
         for name in self.type_names() {
+            // The reader does not know the `T`, so it does not promise one.
+            let of = if self.parameter(name).is_empty() {
+                ""
+            } else {
+                "<unknown>"
+            };
             code.push(format!(
-                "export function read{name}(value: unknown): {name};"
+                "export function read{name}(value: unknown): {name}{of};"
             ));
         }
         code.extend(self.typescript_api(true));
@@ -112,7 +118,10 @@ impl Contract {
             lines.push("/** The fields that the contract does not name. */".to_owned());
             lines.push("[key: string]: unknown;".to_owned());
         }
-        let mut code = block(&format!("export interface {name}"), &lines);
+        let mut code = block(
+            &format!("export interface {name}{}", self.parameter(name)),
+            &lines,
+        );
         code.extend(unions);
         code
     }

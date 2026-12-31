@@ -25,6 +25,15 @@ pub struct CreateImageRequest {
     pub metadata: Option<Metadata>,
 }
 
+/// Something that is not saved yet.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct Draft<T> {
+    pub content: T,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub earlier: Option<Option<Vec<T>>>,
+    pub preview: ImageSize,
+}
+
 /// An image and what became of it.
 /// Its sizes are at `/images/*/sizes`.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -127,7 +136,7 @@ pub struct Metadata {
     pub lens: Option<serde_json::Map<String, serde_json::Value>>,
     pub raw: serde_json::Value,
     /// The fields that the contract does not name.
-    #[serde(flatten)]
+    #[serde(flatten, serialize_with = "read::rest_of_Metadata")]
     pub rest: serde_json::Map<String, serde_json::Value>,
 }
 
@@ -185,6 +194,14 @@ pub struct ResizeAttempt {
     pub retry_at: Option<String>,
 }
 
+/// What a search found.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct SearchAnswer<T> {
+    pub best: Option<T>,
+    pub others: Vec<T>,
+    pub total: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct SearchImagesRequest {
     pub search: dizge_contracts_sample_text_search::SearchRequest,
@@ -222,7 +239,7 @@ pub struct Sketch {}
 pub struct Painting {
     pub colors: Vec<String>,
     /// The fields that the contract does not name.
-    #[serde(flatten)]
+    #[serde(flatten, serialize_with = "read::rest_of_Painting")]
     pub rest: serde_json::Map<String, serde_json::Value>,
 }
 

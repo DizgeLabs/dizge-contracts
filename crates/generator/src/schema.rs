@@ -35,7 +35,7 @@ impl Contract {
         })
     }
 
-    fn definition(&self, definition: &Definition) -> Value {
+    pub(crate) fn definition(&self, definition: &Definition) -> Value {
         let mut schema = if let Some(type_ref) = &definition.type_ref {
             self.type_ref(type_ref)
         } else if let Some(Choices(values)) = &definition.choices {
@@ -80,6 +80,8 @@ impl Contract {
             name @ ("string" | "integer" | "number" | "boolean" | "object") => {
                 json!({ "type": name })
             }
+            // The type that the code chooses checks this part.
+            name if self.is_parameter(name) => json!({}),
             name => json!({ "$ref": self.place_of(name) }),
         };
         if type_ref.list {

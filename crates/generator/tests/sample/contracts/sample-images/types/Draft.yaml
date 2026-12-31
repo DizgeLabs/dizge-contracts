@@ -1,0 +1,7 @@
+Draft:
+  doc: Something that is not saved yet.
+  of: T
+  fields:
+    content: T
+    earlier?: T[] | null
+    preview: ImageSize

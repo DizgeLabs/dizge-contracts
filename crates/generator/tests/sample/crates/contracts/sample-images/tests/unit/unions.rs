@@ -59,6 +59,11 @@ fn a_type_of_a_union_is_read_on_its_own_too() {
     assert_eq!(painting.rest["frame"], "oak");
     assert!(!painting.rest.contains_key("type"));
 
+    let mut twice = painting;
+    twice.rest.insert("type".to_owned(), json!("sketch"));
+    let problem = serde_json::to_string(&twice).expect_err("the tag is there already");
+    assert!(problem.to_string().starts_with("`type` is in `rest`"));
+
     read::<Photo>(&photo());
     read::<Sketch>(&json!({ "type": "sketch" }));
     read::<Drawing>(&json!({ "type": "sketch" }));

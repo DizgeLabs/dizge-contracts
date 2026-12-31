@@ -327,6 +327,7 @@ struct Tags_ {
     #[serde(flatten)]
     pub rest: serde_json::Map<String, serde_json::Value>,
 }
+rest! { rest_of_Tags "id" }
 checked! { Tags Tags_ }
 
 #[derive(Deserialize)]
@@ -468,11 +469,36 @@ fn an_open_object_keeps_the_fields_it_does_not_name() {
     let types = "A: { open: true, fields: { id: uuid } }";
 
     assert_line(types, "/// The fields that the contract does not name.");
-    assert_line(types, "#[serde(flatten)]");
+    assert_line(
+        types,
+        "#[serde(flatten, serialize_with = \"read::rest_of_A\")]",
+    );
     assert_line(
         types,
         "pub rest: serde_json::Map<String, serde_json::Value>,",
     );
+}
+
+#[test]
+fn an_open_object_knows_which_fields_the_contract_names() {
+    let types = "\
+A: { open: true, fields: { imageId: uuid, note?: string } }
+B: { open: true, tag: { type: b }, fields: { id: uuid } }
+C: { open: true, fields: {} }
+D: { of: T, open: true, fields: { data: T } }
+E: { fields: { id: uuid } }";
+    let code = contract("images", &[("types", types)]).rust_reader();
+
+    assert_parts(
+        &code,
+        &[
+            "rest! { rest_of_A \"imageId\" \"note\" }",
+            "rest! { rest_of_B \"type\" \"id\" }",
+            "rest! { rest_of_C }",
+            "rest! { rest_of_D \"data\" }",
+        ],
+    );
+    assert!(!code.contains("rest_of_E"));
 }
 
 #[test]
@@ -530,5 +556,63 @@ fn a_type_that_does_not_hold_itself_is_in_no_box() {
         "pub image: Option<Vec<Image>>,",
     ] {
         assert_line(types, line);
+    }
+}
+
+#[test]
+fn a_part_that_the_code_chooses_is_a_parameter() {
+    let types = "Page: { of: T, fields: { items: 'T[]', best: T | null, next?: T } }";
+    let images = contract("images", &[("types", types)]);
+
+    assert_parts(
+        &images.rust_types(),
+        &[
+            "pub struct Page<T> {",
+            "pub items: Vec<T>,",
+            "pub best: Option<T>,",
+            "pub next: Option<T>,",
+        ],
+    );
+    assert_parts(
+        &images.rust_reader(),
+        &[
+            "#[serde(bound = \"T: Deserialize<'de>\")]\nstruct Page_<T> {",
+            "plain! { Page<T> Page_ }",
+        ],
+    );
+}
+
+/// Serde alone reads a type when the contract has no rule for what is around the part.
+#[test]
+fn a_rule_around_the_part_needs_the_schema() {
+    let reader = |fields: &str| {
+        let types = format!(
+            "A: {{ of: T, fields: {{ a: T, {fields} }}\n\
+            Size: {{ fields: {{ width: {{ type: integer, min: 1 }} }} }}\n\
+            Name: {{ type: string, maxLength: 9 }}\n\
+            Anything: {{ schema: {{ type: array }} }}"
+        );
+        contract("images", &[("types", &types)]).rust_reader()
+    };
+    for fields in [
+        "b?: 'T[] | null' }",
+        "b: { type: T | null, doc: The best. } }",
+        "b: string, c?: 'integer[]', d: any, e: { enum: [x] } }",
+        "b: Size, c?: 'Size[] | null' }",
+    ] {
+        assert_parts(&reader(fields), &["plain! { A<T> A_ }"]);
+    }
+    for fields in [
+        "b: { type: 'T[]', maxItems: 2 } }",
+        "b: { type: 'T[]', unique: true } }",
+        "b: { type: string, notBlank: true } }",
+        "b: { type: integer, min: 0 } }",
+        "b: uuid }",
+        "b: 'Name[]' }",
+        "b?: Anything }",
+        "b?: T }, atMostOne: [a, b]",
+        "b: string }, open: true",
+    ] {
+        assert_parts(&reader(fields), &["generic! { A<T> A_ }"]);
     }
 }

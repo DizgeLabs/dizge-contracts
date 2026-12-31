@@ -474,3 +474,19 @@ A:
         ],
     );
 }
+
+#[test]
+fn a_part_that_the_code_chooses_may_be_anything() {
+    assert_schema(
+        "A: { of: T, fields: { items: 'T[]', best: T, last?: T } }",
+        &[
+            json!({ "items": [], "best": null }),
+            json!({ "items": [1, "a", null], "best": { "id": 1 }, "last": [] }),
+        ],
+        &[
+            json!({ "items": [] }),
+            json!({ "items": null, "best": 1 }),
+            json!({ "items": [], "best": 1, "next": 1 }),
+        ],
+    );
+}

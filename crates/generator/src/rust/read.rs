@@ -2,6 +2,8 @@
 
 use std::slice;
 
+use serde_json::Value;
+
 use super::{REST, block, crate_of, enum_name, package, variant_name};
 use crate::contract::Contract;
 use crate::definition::{Choices, Fields, Tag};
@@ -65,18 +67,35 @@ impl Contract {
             lines.extend(self.rust_field(name, field, definition));
         }
         if open {
-            lines.extend(REST.map(str::to_owned));
+            lines.push("#[serde(flatten)]".to_owned());
+            lines.push(REST.to_owned());
         }
 
         let strict = if open { "" } else { ", deny_unknown_fields" };
+        let parameter = self.parameter(name);
         let mut code = vec![
             "\n#[derive(Deserialize)]".to_owned(),
             format!("#[serde(remote = \"{name}\"{strict})]"),
         ];
-        code.extend(block(&format!("struct {name}_"), &lines));
+        if let Some(of) = self.types.get(name).and_then(|it| it.of.as_ref()) {
+            code.push(format!("#[serde(bound = \"{of}: Deserialize<'de>\")]"));
+        }
+        code.extend(block(&format!("struct {name}_{parameter}"), &lines));
+        if open {
+            let tag = tag.map(|tag| &tag.field);
+            let names = tag
+                .into_iter()
+                .chain(fields.keys().map(|field| &field.name));
+            let names: Vec<_> = names.map(|name| format!(" {name:?}")).collect();
+            code.push(format!("rest! {{ rest_of_{name}{} }}", names.concat()));
+        }
         code.push(match tag {
             Some(tag) => format!("tagged! {{ {name} {name}_ {:?} }}", tag.field),
-            None => format!("checked! {{ {name} {name}_ }}"),
+            None if parameter.is_empty() => format!("checked! {{ {name} {name}_ }}"),
+            None if self.is_plain(&self.definition(&self.types[name])) => {
+                format!("plain! {{ {name}{parameter} {name}_ }}")
+            }
+            None => format!("generic! {{ {name}{parameter} {name}_ }}"),
         });
         for (field, definition) in fields {
             if let Some(choices) = &definition.choices {
@@ -84,6 +103,31 @@ impl Contract {
             }
         }
         code
+    }
+
+    /// Whether serde refuses all that the schema of a field or an object refuses.
+    fn is_plain(&self, schema: &Value) -> bool {
+        let mut keys = schema.as_object().into_iter().flatten();
+        keys.all(|(key, value)| match key.as_str() {
+            "type" | "enum" | "required" | "description" => true,
+            "additionalProperties" => value == false,
+            "properties" => {
+                let mut fields = value.as_object().into_iter().flatten();
+                fields.all(|(_, field)| self.is_plain(field))
+            }
+            // Together, `if` and `else` allow null.
+            "if" | "items" | "else" => self.is_plain(value),
+            "$ref" => value.as_str().is_some_and(|place| self.reads_itself(place)),
+            _ => false,
+        })
+    }
+
+    /// Whether the type has a reader. The others are only a name for a `String` or a `Value`.
+    fn reads_itself(&self, place: &str) -> bool {
+        let name = place.strip_prefix("#/$defs/");
+        let definition = name.and_then(|name| self.types.get(name));
+        definition
+            .is_some_and(|it| it.fields.is_some() || it.one_of.is_some() || it.choices.is_some())
     }
 
     /// Says for each value of the tag which variant it is. A union in it has several values.

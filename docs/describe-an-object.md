@@ -206,8 +206,9 @@ ImageFilter:
 The JSON is checked as always, but the generated type is only "any JSON". So look for another way first,
 most often [one of several types](one-of-several-types.md).
 
-The program refuses a schema that is not valid, such as `type: strng`. But it does not notice a misspelled
-key: JSON Schema ignores keys that it does not know, so `minLenght` checks nothing.
+The program refuses a schema that is not valid, such as `type: strng`. It also refuses `$dynamicRef` and
+`$recursiveRef`: Rust and TypeScript do not always agree on them, and `$ref` does the same. But it does not
+notice a misspelled key. JSON Schema ignores keys that it does not know, so `minLenght` checks nothing.
 
 ---
 

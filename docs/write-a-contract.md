@@ -131,6 +131,7 @@ It names the contract and the place, and usually what to write instead. The comm
 | ``there is no type `ImageNme` `` | Correct the name. If the type is in another contract, [name it under `use`](use-another-contract.md). |
 | ``unknown field `maxLenght`, expected one of ...`` | A key of the YAML is misspelled. Here it is `maxLength`. |
 | `a contract has no file of this name` | Rename the file, or move it into `types/`. |
+| `` `SearchAnswer` has an `of`, so only code can use it `` | [Describe a type of its own](a-part-that-the-code-chooses.md#what-to-know), with the real type in place of `T`. |
 | ``another file already has a type `ImageName` `` | Keep one of the two. All files of a contract share their names. |
 | ``unexpected end of input while parsing minor version number`` | Write the version with three numbers and in quotes: `"0.0.1"`. |
 | ``write `fields`, `oneOf` and `schema` in a type with a name`` | [Give the inner object a name](describe-an-object.md#an-object-inside-an-object). |

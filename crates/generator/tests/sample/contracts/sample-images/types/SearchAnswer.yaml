@@ -1,0 +1,7 @@
+SearchAnswer:
+  doc: What a search found.
+  of: T
+  fields:
+    best: T | null
+    others: { type: "T[]", maxItems: 50 }
+    total: { type: integer, min: 0 }

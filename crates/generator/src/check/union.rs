@@ -22,6 +22,7 @@ impl Check<'_> {
                 let problem = format!("`{name}` is no type of this contract with `fields`");
                 self.report(place, &problem);
             }
+            self.complete(place, name);
         }
 
         let objects = self.contract.objects_of(names);

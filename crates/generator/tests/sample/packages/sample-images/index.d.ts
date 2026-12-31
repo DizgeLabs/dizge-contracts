@@ -13,6 +13,13 @@ export interface CreateImageRequest {
     metadata?: Metadata;
 }
 
+/** Something that is not saved yet. */
+export interface Draft<T> {
+    content: T;
+    earlier?: T[] | null;
+    preview: ImageSize;
+}
+
 /** An image and what became of it.
  * Its sizes are at `/images/*\/sizes`. */
 export interface ImageDto {
@@ -113,6 +120,13 @@ export type PreviewRequestKind =
 export interface ResizeAttempt {
     error: ImageError | null;
     retryAt: string | null;
+}
+
+/** What a search found. */
+export interface SearchAnswer<T> {
+    best: T | null;
+    others: T[];
+    total: number;
 }
 
 export interface SearchImagesRequest {
@@ -218,6 +232,7 @@ export interface ImageResizedData {
 // Each returns the value, or throws an error that names every problem.
 export function readFolder(value: unknown): Folder;
 export function readCreateImageRequest(value: unknown): CreateImageRequest;
+export function readDraft(value: unknown): Draft<unknown>;
 export function readImageDto(value: unknown): ImageDto;
 export function readImageStatus(value: unknown): ImageStatus;
 export function readImageError(value: unknown): ImageError;
@@ -229,6 +244,7 @@ export function readMetadata(value: unknown): Metadata;
 export function readOddNames(value: unknown): OddNames;
 export function readPreviewRequest(value: unknown): PreviewRequest;
 export function readResizeAttempt(value: unknown): ResizeAttempt;
+export function readSearchAnswer(value: unknown): SearchAnswer<unknown>;
 export function readSearchImagesRequest(value: unknown): SearchImagesRequest;
 export function readUpdateImageRequest(value: unknown): UpdateImageRequest;
 export function readDrawing(value: unknown): Drawing;
