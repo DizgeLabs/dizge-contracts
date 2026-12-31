@@ -4,10 +4,11 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
+use indexmap::IndexMap;
 use serde::de::DeserializeOwned;
 
-use crate::contract::{Contract, Contracts};
-use crate::definition::Definitions;
+use crate::contract::{Contract, Contracts, Errors};
+use crate::definition::Choices;
 use crate::yaml::{InvalidYaml, from_yaml};
 
 #[derive(Debug, thiserror::Error)]
@@ -21,8 +22,12 @@ pub enum InvalidFolder {
     #[error("error: {}: a contract has no file of this name", .0.display())]
     UnknownFile(PathBuf),
 
-    #[error("error: {}: another file already has a type `{name}`", path.display())]
-    TypeTwice { path: PathBuf, name: String },
+    #[error("error: {}: another file already has {kind} `{name}`", path.display())]
+    Twice {
+        path: PathBuf,
+        kind: &'static str,
+        name: String,
+    },
 
     #[error("error: {}: the contract in it is named `{name}`", path.display())]
     OtherName { path: PathBuf, name: String },
@@ -46,34 +51,78 @@ pub fn read_contracts(folder: &Path) -> Result<Contracts, InvalidFolder> {
     Ok(contracts)
 }
 
+/// The files are in the folder of the contract, or in a folder for each part of it. A part has no name in
+/// the code, so all parts share their names.
 fn read_contract(folder: &Path) -> Result<Contract, InvalidFolder> {
     let mut contract: Contract = read_file(&folder.join("contract.yaml"))?;
     for path in paths_in(folder)? {
-        match path.file_name().and_then(OsStr::to_str) {
-            Some("contract.yaml") => {}
-            Some("operations.yaml") => contract.operations = read_file(&path)?,
-            Some("events.yaml") => contract.events = read_file(&path)?,
-            Some("errors.yaml") => contract.errors = read_file(&path)?,
-            Some("types") => read_types(&path, &mut contract.types)?,
-            _ => return Err(InvalidFolder::UnknownFile(path)),
+        if path.ends_with("contract.yaml") {
+            continue;
+        }
+        if path.is_dir() && !path.ends_with("types") {
+            for path in paths_in(&path)? {
+                read_into(&mut contract, path)?;
+            }
+        } else {
+            read_into(&mut contract, path)?;
         }
     }
     Ok(contract)
 }
 
+fn read_into(contract: &mut Contract, path: PathBuf) -> Result<(), InvalidFolder> {
+    match path.file_name().and_then(OsStr::to_str) {
+        Some("operations.yaml") => add(&mut contract.operations, "an operation", &path),
+        Some("events.yaml") => add(&mut contract.events, "an event", &path),
+        Some("errors.yaml") => add_errors(&mut contract.errors, &path),
+        Some("types") => add_types(contract, &path),
+        _ => Err(InvalidFolder::UnknownFile(path)),
+    }
+}
+
 /// A folder in it only sorts the files.
-fn read_types(folder: &Path, types: &mut Definitions) -> Result<(), InvalidFolder> {
+fn add_types(contract: &mut Contract, folder: &Path) -> Result<(), InvalidFolder> {
     for path in paths_in(folder)? {
         if path.is_dir() {
-            read_types(&path, types)?;
-            continue;
+            add_types(contract, &path)?;
+        } else {
+            add(&mut contract.types, "a type", &path)?;
         }
-        for (name, definition) in read_file::<Definitions>(&path)? {
-            if types.contains_key(&name) {
-                return Err(InvalidFolder::TypeTwice { path, name });
-            }
-            types.insert(name, definition);
+    }
+    Ok(())
+}
+
+fn add<T: DeserializeOwned>(
+    all: &mut IndexMap<String, T>,
+    kind: &'static str,
+    path: &Path,
+) -> Result<(), InvalidFolder> {
+    insert(all, read_file(path)?, kind, path)
+}
+
+/// Several files may have codes for the same status.
+fn add_errors(all: &mut Errors, path: &Path) -> Result<(), InvalidFolder> {
+    for (status, Choices(codes)) in read_file::<Errors>(path)? {
+        let Choices(known) = all
+            .entry(status)
+            .or_insert_with(|| Choices(IndexMap::new()));
+        insert(known, codes, "an error code", path)?;
+    }
+    Ok(())
+}
+
+fn insert<T>(
+    all: &mut IndexMap<String, T>,
+    more: IndexMap<String, T>,
+    kind: &'static str,
+    path: &Path,
+) -> Result<(), InvalidFolder> {
+    for (name, value) in more {
+        if all.contains_key(&name) {
+            let path = path.to_owned();
+            return Err(InvalidFolder::Twice { path, kind, name });
         }
+        all.insert(name, value);
     }
     Ok(())
 }

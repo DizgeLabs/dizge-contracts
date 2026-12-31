@@ -2,25 +2,6 @@ export default {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$comment": "Generated from contracts/sample-images. Do not edit.",
   "$defs": {
-    "CreateImageRequest": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "$ref": "#/$defs/ImageName"
-        },
-        "media": {
-          "$ref": "#/$defs/Media"
-        },
-        "metadata": {
-          "$ref": "#/$defs/Metadata"
-        }
-      },
-      "required": [
-        "name",
-        "media"
-      ],
-      "additionalProperties": false
-    },
     "Folder": {
       "type": "object",
       "properties": {
@@ -53,6 +34,25 @@ export default {
       ],
       "additionalProperties": false,
       "description": "Has folders of its own."
+    },
+    "CreateImageRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/ImageName"
+        },
+        "media": {
+          "$ref": "#/$defs/Media"
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        }
+      },
+      "required": [
+        "name",
+        "media"
+      ],
+      "additionalProperties": false
     },
     "ImageDto": {
       "type": "object",

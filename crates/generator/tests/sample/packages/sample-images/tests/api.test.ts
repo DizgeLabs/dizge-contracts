@@ -24,6 +24,7 @@ test("an operation has its method and its path", () => {
       ([name, { method, path }]) => `${name}: ${method} ${path}`,
     ),
     [
+      "listFolders: GET /folders",
       "listImages: GET /images",
       "createImage: POST /images",
       "getImage: GET /images/{imageId}",
@@ -31,7 +32,6 @@ test("an operation has its method and its path", () => {
       "deleteImage: DELETE /images/{imageId}",
       "replaceMetadata: PUT /images/{imageId}/metadata",
       "searchImages: POST /images/search",
-      "listFolders: GET /folders",
     ],
   );
 });
@@ -44,6 +44,7 @@ test("an error code has the status of its answer", () => {
     IMAGE_NOT_FOUND: 404,
     FOLDER_NOT_FOUND: 404,
     IMAGE_NAME_TAKEN: 409,
+    FOLDER_NOT_EMPTY: 409,
   });
   // @ts-expect-error: there is no such code
   assert.equal(errors.IMAGE_NOT_FUOND, undefined);

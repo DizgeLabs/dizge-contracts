@@ -7,8 +7,9 @@ Here the JSON is described once, in short YAML files. A program turns them into 
 TypeScript, so both sides work from the same description. JSON that does not follow it is refused the
 moment it is read, and the error says where and why.
 
-The description of one topic, such as images, is called a **contract**. The contracts here are those of
-*dizge*, a set of repositories for writing backend services in Rust.
+The JSON of one service or library is described in its **contract**, and each contract becomes a package
+of its own. The contracts here are those of *dizge*, a set of repositories for writing backend services in
+Rust.
 
 > **Status:** the program works. The repository has no contract yet, and nothing is released on
 > crates.io or npm. The contract `images` on these pages is an example.
@@ -103,6 +104,10 @@ readRenameImageRequest(JSON.parse('{ "name": "My Beach" }'));
 ```text
 Error: /name: must match pattern "^[a-z0-9]+(-[a-z0-9]+)*$"
 ```
+
+## Contracts
+
+There is none yet.
 
 ## Where to go next
 

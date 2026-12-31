@@ -5,11 +5,13 @@ TypeScript packages from them.
 
 ## Layout
 
-- `contracts/`: the contracts, one folder for each
+- `contracts/`: the contracts, one for each repository of dizge and named after it without `dizge-`, such as
+  `lib`; in it a folder for each part, such as `health`
 - `crates/contracts/`, `packages/`, `schemas/`: generated from them; only their folders `tests` are
   written by hand
 - `crates/generator/`: the program; `docs/development/how-it-works.md` says what each file does and why
-- `docs/`: one page for each thing a user wants to do
+- `docs/`: one page for each thing a user wants to do; `docs/contracts/`: a folder for
+  each contract
 
 ## Commands
 
@@ -27,6 +29,8 @@ TypeScript packages from them.
 - Everything about tests is in a folder `tests`.
 - A new part of the YAML notation is also in the sample of the tests, and on the page in `docs/` that a
   user would look at.
+- A contract has a folder in `docs/contracts/`: its `README.md` is about the package as a whole, and each part
+  has a page of its own. A change of the contract is on them too.
 - YAML on a page is copied from the sample, without `sample-` in the names of the contracts.
 - Every version is `0.0.*`. A change of a contract raises the last number.
 - Write documentation for someone who has never seen this repository. Explain a term where it first

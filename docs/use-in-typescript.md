@@ -18,8 +18,8 @@ is only on your computer, run `pnpm add ../dizge-contracts/packages/images`.
 To move to the newest version of the contract, run `pnpm update dizge-contracts-images`. Until then nothing
 changes for you. [Change a contract](change-a-contract.md) says who has to move first.
 
-> The repository has no contract yet, and `images` is an example. To follow this page now, make it on your
-> computer as in the [README](../README.md#use), and add it from there.
+> `images` is an example, the [README](../README.md#contracts) lists the contracts that exist. To follow this
+> page with `images`, [make it on your computer](../README.md#use) and add it from there.
 
 **It does not work where `eval` is forbidden**, such as a VS Code webview or a page with a strict
 content security policy. The library that checks the JSON, [ajv](https://ajv.js.org), makes code while

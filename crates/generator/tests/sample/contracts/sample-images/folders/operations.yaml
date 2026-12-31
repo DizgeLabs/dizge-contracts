@@ -1,0 +1,3 @@
+listFolders:
+  http: GET /folders
+  returns: list of Folder

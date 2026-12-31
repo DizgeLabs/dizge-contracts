@@ -63,6 +63,52 @@ fn the_yaml_of_the_pages_is_in_the_sample() {
 }
 
 #[test]
+fn each_contract_and_each_part_has_a_page() {
+    let root = Path::new(ROOT);
+    let assert_linked = |page: &str, link: &str| {
+        let text = fs::read_to_string(root.join(page)).unwrap_or_default();
+        assert!(
+            text.contains(&format!("]({link})")),
+            "{page} has no link to {link}"
+        );
+    };
+
+    for file in files_in(&root.join("contracts")).into_keys() {
+        let folders: Vec<_> = file.split('/').collect();
+        let [contract, inside @ .., _] = &folders[..] else {
+            continue;
+        };
+        let page = format!("contracts/{contract}/README.md");
+        assert!(
+            root.join("docs").join(&page).exists(),
+            "docs/{page} is missing"
+        );
+        assert_linked("README.md", &format!("docs/{page}"));
+        assert_linked("docs/README.md", &page);
+        if let Some(part) = inside.first().filter(|part| **part != "types") {
+            assert_linked(&format!("docs/{page}"), &format!("{part}.md"));
+        }
+    }
+}
+
+#[test]
+fn the_rust_of_the_pages_is_run() {
+    let run = include_str!("../pages/lib.rs");
+
+    for (page, text) in pages() {
+        let name = page
+            .strip_prefix(ROOT)
+            .expect("a page is in the repository");
+        let known = run.contains(&format!("/{}\")]", name.display()));
+        assert!(
+            known || blocks(&text, "rust").is_empty(),
+            "{}",
+            name.display()
+        );
+    }
+}
+
+#[test]
 fn the_links_of_the_pages_lead_somewhere() {
     for (page, text) in pages() {
         // Every second part is a code block.
@@ -77,6 +123,10 @@ fn the_links_of_the_pages_lead_somewhere() {
                 "" => page.clone(),
                 file => page.parent().expect("a page is in a folder").join(file),
             };
+            // GitHub shows the files of a folder.
+            if target.is_dir() && heading.is_empty() {
+                continue;
+            }
             let place = format!("{}: {link}", page.display());
             let target = fs::read_to_string(&target).unwrap_or_else(|_| panic!("{place}"));
             let mut headings = target.lines().filter(|line| line.starts_with('#'));

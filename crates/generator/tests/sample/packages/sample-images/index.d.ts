@@ -1,16 +1,16 @@
 // Generated from contracts/sample-images. Do not edit.
 
-export interface CreateImageRequest {
-    name: ImageName;
-    media: Media;
-    metadata?: Metadata;
-}
-
 /** Has folders of its own. */
 export interface Folder {
     name: string;
     folders: Folder[];
     imageIds: string[] | null;
+}
+
+export interface CreateImageRequest {
+    name: ImageName;
+    media: Media;
+    metadata?: Metadata;
 }
 
 /** An image and what became of it.
@@ -216,8 +216,8 @@ export interface ImageResizedData {
 }
 
 // Each returns the value, or throws an error that names every problem.
-export function readCreateImageRequest(value: unknown): CreateImageRequest;
 export function readFolder(value: unknown): Folder;
+export function readCreateImageRequest(value: unknown): CreateImageRequest;
 export function readImageDto(value: unknown): ImageDto;
 export function readImageStatus(value: unknown): ImageStatus;
 export function readImageError(value: unknown): ImageError;
@@ -252,6 +252,8 @@ export function readImageResizedData(value: unknown): ImageResizedData;
 
 /** The HTTP API. A `path` starts at the base URL of the service. */
 export const operations: {
+    /** `returns: list of Folder` */
+    listFolders: { method: "GET", path: "/folders" },
     /** `query: ListImagesQuery`, `returns: page of ImageDto` */
     listImages: { method: "GET", path: "/images" },
     /** `body: CreateImageRequest`, `returns: ImageDto` */
@@ -268,8 +270,6 @@ export const operations: {
     replaceMetadata: { method: "PUT", path: "/images/{imageId}/metadata" },
     /** `query: ListImagesQuery`, `body: SearchImagesRequest`, `returns: cursor of ImageDto` */
     searchImages: { method: "POST", path: "/images/search" },
-    /** `returns: list of Folder` */
-    listFolders: { method: "GET", path: "/folders" },
 };
 
 /** Reads the `data` of an event, by the `type` of the event. */
@@ -286,6 +286,7 @@ export const errors: {
     IMAGE_NOT_FOUND: 404,
     FOLDER_NOT_FOUND: 404,
     IMAGE_NAME_TAKEN: 409,
+    FOLDER_NOT_EMPTY: 409,
 };
 
 /** The JSON Schema of this contract and of each one it uses, by file name. */

@@ -152,18 +152,6 @@ pub fn schemas() -> BTreeMap<&'static str, &'static str> {
 }
 
 #[derive(Deserialize)]
-#[serde(remote = "CreateImageRequest", deny_unknown_fields)]
-struct CreateImageRequest_ {
-    #[serde(deserialize_with = "Deserialize::deserialize")]
-    pub name: ImageName,
-    #[serde(deserialize_with = "Deserialize::deserialize")]
-    pub media: Media,
-    #[serde(default, deserialize_with = "present")]
-    pub metadata: Option<Metadata>,
-}
-checked! { CreateImageRequest CreateImageRequest_ }
-
-#[derive(Deserialize)]
 #[serde(remote = "Folder", deny_unknown_fields)]
 struct Folder_ {
     #[serde(deserialize_with = "Deserialize::deserialize")]
@@ -175,6 +163,18 @@ struct Folder_ {
     pub image_ids: Option<Vec<String>>,
 }
 checked! { Folder Folder_ }
+
+#[derive(Deserialize)]
+#[serde(remote = "CreateImageRequest", deny_unknown_fields)]
+struct CreateImageRequest_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub name: ImageName,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub media: Media,
+    #[serde(default, deserialize_with = "present")]
+    pub metadata: Option<Metadata>,
+}
+checked! { CreateImageRequest CreateImageRequest_ }
 
 #[derive(Deserialize)]
 #[serde(remote = "ImageDto", deny_unknown_fields)]

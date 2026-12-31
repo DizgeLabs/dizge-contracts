@@ -47,10 +47,12 @@ there the order does not matter for a new one.
 
 ## Raise the version
 
-Every change of a contract needs a new `version` in its `contract.yaml`. A service stays on the
-version it has until it moves by itself ([in Rust](use-in-rust.md#add-the-package),
-[in TypeScript](use-in-typescript.md#add-the-package)). The program does not notice when you forget to raise
-the version.
+Every change of a contract needs a new `version` in its `contract.yaml`, also when only one
+[part](write-a-contract.md#parts) changes. A service stays on the version it has until it moves by itself
+([in Rust](use-in-rust.md#add-the-package), [in TypeScript](use-in-typescript.md#add-the-package)). The
+program does not notice when you forget to raise the version.
+
+Then see whether [the pages of the contract](write-a-contract.md#write-its-pages) are still true.
 
 dizge is in development, and every version is `0.0.*`. So **raise the last number**, however large the
 change is: `"0.0.1"` becomes `"0.0.2"`.

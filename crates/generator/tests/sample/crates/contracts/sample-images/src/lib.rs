@@ -6,14 +6,6 @@ mod read;
 
 pub use read::schemas;
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct CreateImageRequest {
-    pub name: ImageName,
-    pub media: Media,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<Metadata>,
-}
-
 /// Has folders of its own.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Folder {
@@ -21,6 +13,14 @@ pub struct Folder {
     pub folders: Vec<Folder>,
     #[serde(rename = "imageIds")]
     pub image_ids: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct CreateImageRequest {
+    pub name: ImageName,
+    pub media: Media,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<Metadata>,
 }
 
 /// An image and what became of it.
@@ -358,6 +358,12 @@ pub mod operations {
         pub path: &'static str,
     }
 
+    /// `returns: list of Folder`
+    pub const LIST_FOLDERS: Operation = Operation {
+        method: "GET",
+        path: "/folders",
+    };
+
     /// `query: ListImagesQuery`, `returns: page of ImageDto`
     pub const LIST_IMAGES: Operation = Operation {
         method: "GET",
@@ -401,12 +407,6 @@ pub mod operations {
         method: "POST",
         path: "/images/search",
     };
-
-    /// `returns: list of Folder`
-    pub const LIST_FOLDERS: Operation = Operation {
-        method: "GET",
-        path: "/folders",
-    };
 }
 
 pub mod errors {
@@ -430,6 +430,11 @@ pub mod errors {
 
     pub const IMAGE_NAME_TAKEN: ErrorCode = ErrorCode {
         code: "IMAGE_NAME_TAKEN",
+        status: 409,
+    };
+
+    pub const FOLDER_NOT_EMPTY: ErrorCode = ErrorCode {
+        code: "FOLDER_NOT_EMPTY",
         status: 409,
     };
 }

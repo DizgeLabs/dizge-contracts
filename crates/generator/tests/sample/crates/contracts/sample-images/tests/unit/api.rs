@@ -41,6 +41,7 @@ fn an_error_code_has_the_status_of_its_answer() {
         errors::IMAGE_NOT_FOUND,
         errors::FOLDER_NOT_FOUND,
         errors::IMAGE_NAME_TAKEN,
+        errors::FOLDER_NOT_EMPTY,
     ];
 
     assert_eq!(
@@ -49,6 +50,7 @@ fn an_error_code_has_the_status_of_its_answer() {
             ("IMAGE_NOT_FOUND", 404),
             ("FOLDER_NOT_FOUND", 404),
             ("IMAGE_NAME_TAKEN", 409),
+            ("FOLDER_NOT_EMPTY", 409),
         ]
     );
 }

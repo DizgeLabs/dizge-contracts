@@ -57,14 +57,15 @@ Everything about tests is in a folder `tests`. For the generator that is `crates
 | `unit/` | One part of the program at a time |
 | `integration/` | The program as a whole, and whether generated files and pages are up to date |
 | `sample/` | Two made-up contracts, and the packages generated from them. The tests in these packages use them as a service would. One of them spoils good JSON in every place, and compares the answers of the JSON Schema, Rust and TypeScript. |
-| `pages/` | The Rust examples of the pages. They are compiled and run. |
+| `pages/` | The Rust examples of the pages, which are compiled and run, and the JSON on the pages of the contracts, which is read with their types. |
 
 The sample contains every part of the YAML notation. When you add a part, a test asks for it in the
 sample.
 
 The YAML on the pages is copied from the sample, where the contracts are named `sample-images` and
 `sample-text-search`. A test fails when a page shows YAML that the sample does not have, or a link that
-leads nowhere.
+leads nowhere, or when a contract or a part of it has
+[no page](../write-a-contract.md#write-its-pages).
 
 ## Decisions
 
@@ -80,8 +81,10 @@ the two would see different data.
 milliseconds. If such a moment is sent back to say which version of a row was meant, it means another
 version.
 
-**Each contract is a package with its own version.** With one package for all, a service could not take a
-new `images` and keep the old `text-search`.
+**Each service or library has one contract, and each contract is a package with its own version.** With one
+package for all, a service could not take a new `images` and keep the old `text-search`. With one for each
+topic, there would soon be too many to keep track of, so a topic is only a
+[part](../write-a-contract.md#parts) of a contract.
 
 **A type is never copied into another contract.** A copy becomes a second type that looks the same and
 does not fit. A contract names what it [takes from another](../use-another-contract.md) instead.

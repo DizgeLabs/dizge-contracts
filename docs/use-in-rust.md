@@ -20,8 +20,8 @@ To move to a new version of the contract, change `version` in this line. Until t
 To try a contract that is only on your computer, use
 `{ path = "../dizge-contracts/crates/contracts/images" }`.
 
-> The repository has no contract yet, and `images` is an example. To follow this page now, make it on your
-> computer as in the [README](../README.md#use), and add it from there.
+> `images` is an example, the [README](../README.md#contracts) lists the contracts that exist. To follow this
+> page with `images`, [make it on your computer](../README.md#use) and add it from there.
 
 ## See what is in it
 

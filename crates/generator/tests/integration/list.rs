@@ -4,6 +4,8 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use crate::generate::files_in;
+
 pub const CONTRACTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts");
 pub const HEADER: (&str, &str) = (
     "images/contract.yaml",
@@ -119,6 +121,96 @@ text-search 2.1.0
 }
 
 #[test]
+fn a_contract_may_be_in_parts() {
+    let folder = folder(
+        "parts",
+        &[
+            HEADER,
+            ("images/types/shared.yaml", "Name: string\n"),
+            ("images/errors.yaml", "404: [IMAGE_NOT_FOUND]\n"),
+            (
+                "images/albums/types/Album.yaml",
+                "Album: { fields: { name: Name } }\n",
+            ),
+            (
+                "images/albums/types/old/Shelf.yaml",
+                "Shelf: { fields: {} }\n",
+            ),
+            (
+                "images/albums/operations.yaml",
+                "listAlbums: { http: GET /albums, returns: list of Album }\n",
+            ),
+            (
+                "images/albums/errors.yaml",
+                "404: [ALBUM_NOT_FOUND]\n409: [ALBUM_NOT_EMPTY]\n",
+            ),
+            (
+                "images/tags/events.yaml",
+                "images.tag.added: { data: Tagged, subject: null, fields: {} }\n",
+            ),
+        ],
+    );
+
+    assert_eq!(
+        listing_of(&folder),
+        "\
+images 1.0.0
+  type Album: object
+  type Shelf: object
+  type Name: string
+  operation listAlbums: GET /albums -> list of Album
+  event images.tag.added: Tagged
+  error 404: ALBUM_NOT_FOUND, IMAGE_NOT_FOUND
+  error 409: ALBUM_NOT_EMPTY
+"
+    );
+}
+
+#[test]
+fn a_part_has_the_files_of_a_contract_and_no_others() {
+    for file in ["contract.yaml", "Album.yaml", "albums/types/Album.yaml"] {
+        let file = format!("images/albums/{file}");
+        let folder = folder("part", &[HEADER, (&file, "Album: string\n")]);
+
+        let refusal = refusal_of(&[&folder]);
+
+        let known = "a contract has no file of this name";
+        assert!(refusal.ends_with(&format!("{known}\n")), "{refusal}");
+        assert!(refusal.contains("/images/albums/"), "{refusal}");
+    }
+}
+
+#[test]
+fn a_name_in_two_parts_is_refused() {
+    for (file, yaml, name) in [
+        ("types/A.yaml", "Size: string\n", "a type `Size`"),
+        (
+            "operations.yaml",
+            "get: { http: GET /a, returns: uuid }\n",
+            "an operation `get`",
+        ),
+        (
+            "events.yaml",
+            "a.b: { data: Data, subject: null, fields: {} }\n",
+            "an event `a.b`",
+        ),
+        (
+            "errors.yaml",
+            "404: [NOT_FOUND]\n",
+            "an error code `NOT_FOUND`",
+        ),
+    ] {
+        let (first, second) = (format!("images/a/{file}"), format!("images/b/{file}"));
+        let folder = folder("twice-in-parts", &[HEADER, (&first, yaml), (&second, yaml)]);
+
+        assert_eq!(
+            refusal_of(&[&folder]),
+            format!("error: {folder}/{second}: another file already has {name}\n")
+        );
+    }
+}
+
+#[test]
 fn only_contract_yaml_is_required() {
     assert_eq!(listing_of(&folder("small", &[HEADER])), "images 1.0.0\n");
 }
@@ -156,19 +248,12 @@ fn the_contracts_of_the_repository_have_no_problems() {
         if contract.ends_with(".gitkeep") {
             continue;
         }
-        let mut folders = vec![contract.join("types")];
-        while let Some(folder) = folders.pop() {
-            for file in fs::read_dir(folder).expect("a contract has types") {
-                let path = file.expect("the folder is readable").path();
-                if path.is_dir() {
-                    folders.push(path);
-                    continue;
-                }
-                let name = path.file_stem().expect("a file has a name");
-                let name = name.to_string_lossy();
-                let named = format!("  type {name}: ");
-                assert!(name == "shared" || listing.contains(&named), "{name}");
-            }
+        let files = files_in(&contract).into_keys();
+        for file in files.filter(|file| file.contains("types/")) {
+            let name = Path::new(&file).file_stem().expect("a file has a name");
+            let name = name.to_string_lossy();
+            let named = format!("  type {name}: ");
+            assert!(name == "shared" || listing.contains(&named), "{file}");
         }
     }
 }

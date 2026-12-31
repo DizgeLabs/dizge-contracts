@@ -44,8 +44,8 @@ function problem({ instancePath, keyword, message, params, parentSchema }) {
     return `${instancePath || "/"}: ${message}${detail ? `: ${detail}` : ""}`;
 }
 
-export const readCreateImageRequest = reader("CreateImageRequest");
 export const readFolder = reader("Folder");
+export const readCreateImageRequest = reader("CreateImageRequest");
 export const readImageDto = reader("ImageDto");
 export const readImageStatus = reader("ImageStatus");
 export const readImageError = reader("ImageError");
@@ -79,6 +79,7 @@ export const readTags = reader("Tags");
 export const readImageResizedData = reader("ImageResizedData");
 
 export const operations = {
+    listFolders: { method: "GET", path: "/folders" },
     listImages: { method: "GET", path: "/images" },
     createImage: { method: "POST", path: "/images" },
     getImage: { method: "GET", path: "/images/{imageId}" },
@@ -86,7 +87,6 @@ export const operations = {
     deleteImage: { method: "DELETE", path: "/images/{imageId}" },
     replaceMetadata: { method: "PUT", path: "/images/{imageId}/metadata" },
     searchImages: { method: "POST", path: "/images/search" },
-    listFolders: { method: "GET", path: "/folders" },
 };
 
 export const events = {
@@ -99,4 +99,5 @@ export const errors = {
     IMAGE_NOT_FOUND: 404,
     FOLDER_NOT_FOUND: 404,
     IMAGE_NAME_TAKEN: 409,
+    FOLDER_NOT_EMPTY: 409,
 };
