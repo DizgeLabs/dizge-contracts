@@ -291,7 +291,7 @@ checked! { ResizedData ResizedData_ }
     );
 }
 
-const FILES: &str = "
+pub const FILES: &str = "
 Image: { tag: { type: image }, fields: { id: uuid } }
 Video: { tag: { type: video }, open: true, fields: {} }
 Link: { fields: { url: string } }
@@ -299,7 +299,7 @@ Media: { doc: Seen or played., oneOf: [Image, Video] }
 File: { oneOf: [Media, Link] }
 ";
 
-fn assert_parts(code: &str, parts: &[&str]) {
+pub fn assert_parts(code: &str, parts: &[&str]) {
     for part in parts {
         assert!(code.contains(part), "no{part}in:\n{code}");
     }

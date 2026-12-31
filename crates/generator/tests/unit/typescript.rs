@@ -3,7 +3,7 @@
 use dizge_contracts_generator::Contract;
 
 use crate::check::contract;
-use crate::rust::{ERRORS, OPERATIONS};
+use crate::rust::{ERRORS, FILES, OPERATIONS, assert_parts};
 
 fn images() -> Contract {
     let types = r#"
@@ -99,6 +99,52 @@ export const events: {
 export const schemas: { [file: string]: object };
 "#
     );
+}
+
+#[test]
+fn a_type_that_is_one_of_several_is_a_union() {
+    let files = contract("images", &[("types", FILES)]);
+
+    assert_parts(
+        &files.typescript_types(),
+        &[
+            "
+export interface Image {
+    type: \"image\";
+    id: string;
+}
+",
+            "
+export interface Link {
+    url: string;
+}
+",
+            "
+/** Seen or played. */
+export type Media =
+    | Image
+    | Video;
+",
+            "
+export type File =
+    | Media
+    | Link;
+",
+            "\nexport function readFile(value: unknown): File;\n",
+        ],
+    );
+    assert_parts(
+        &files.typescript_reader(),
+        &["\nexport const readFile = reader(\"File\");\n"],
+    );
+}
+
+#[test]
+fn a_tag_may_need_quotes() {
+    let types = "A: { tag: { x-kind: 'a\"b' }, fields: {} }";
+    let types = contract("images", &[("types", types)]).typescript_types();
+
+    assert_parts(&types, &["\n    \"x-kind\": \"a\\\"b\";\n"]);
 }
 
 #[test]

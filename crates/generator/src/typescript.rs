@@ -3,11 +3,10 @@
 mod api;
 mod read;
 
-use indexmap::IndexMap;
 use serde_json::{Map, json};
 
 use crate::contract::Contract;
-use crate::definition::{Choices, Definition, FieldName};
+use crate::definition::{Choices, Definition, Fields, Tag};
 use crate::rust::{block, enum_name, package};
 use crate::type_ref::TypeRef;
 
@@ -46,7 +45,12 @@ impl Contract {
             code.push(String::new());
             code.extend(docs(definition.doc.as_deref()));
             if let Some(fields) = &definition.fields {
-                code.extend(self.interface(name, fields, definition.open));
+                let tag = definition.tag.as_ref();
+                code.extend(self.interface(name, tag, fields, definition.open));
+            } else if let Some(names) = &definition.one_of {
+                code.push(format!("export type {name} ="));
+                code.extend(names.iter().map(|name| format!("    | {name}")));
+                end(&mut code);
             } else if let Some(choices) = &definition.choices {
                 code.extend(union(name, choices));
             } else {
@@ -57,7 +61,7 @@ impl Contract {
         for event in self.events.values() {
             if let Some(fields) = &event.fields {
                 code.push(String::new());
-                code.extend(self.interface(&event.data, fields, false));
+                code.extend(self.interface(&event.data, None, fields, false));
             }
         }
 
@@ -85,13 +89,11 @@ impl Contract {
     }
 
     /// Ends with a union for each field that writes its own values.
-    fn interface(
-        &self,
-        name: &str,
-        fields: &IndexMap<FieldName, Definition>,
-        open: bool,
-    ) -> Vec<String> {
+    fn interface(&self, name: &str, tag: Option<&Tag>, fields: &Fields, open: bool) -> Vec<String> {
         let mut lines = Vec::new();
+        if let Some(Tag { field, value }) = tag {
+            lines.push(format!("{}: {value:?};", key(field)));
+        }
         let mut unions = Vec::new();
         for (field, definition) in fields {
             let mut held = self.typescript_type(definition);
@@ -152,10 +154,15 @@ fn union(name: &str, Choices(values): &Choices) -> Vec<String> {
         code.extend(docs.iter().map(|line| format!("    {line}")));
         code.push(format!("    | {value:?}"));
     }
+    end(&mut code);
+    code
+}
+
+/// Puts the `;` after the last line of a type.
+fn end(code: &mut [String]) {
     if let Some(last) = code.last_mut() {
         last.push(';');
     }
-    code
 }
 
 fn docs(doc: Option<&str>) -> Vec<String> {

@@ -1,4 +1,4 @@
-const ajv = new Ajv2020({ allErrors: true, strictTypes: false });
+const ajv = new Ajv2020({ allErrors: true, strictTypes: false, verbose: true });
 for (const [file, schema] of Object.entries(schemas)) {
     ajv.addSchema(schema, file);
 }
@@ -16,7 +16,15 @@ function reader(name) {
     };
 }
 
-function problem({ instancePath, message, params }) {
-    const detail = params.additionalProperty ?? params.allowedValues?.join(", ");
+function problem({ instancePath, keyword, message, params, parentSchema }) {
+    if (keyword === "false schema") {
+        // The rule `absent` of a `when` table. ajv says "boolean schema is false".
+        return `${instancePath}: must be absent`;
+    }
+    // A missing field has no value to look at, so its schema says what is allowed.
+    const missing = parentSchema.properties?.[params.missingProperty];
+    const values = params.allowedValues ?? missing?.enum;
+    const value = params.additionalProperty ?? params.allowedValue ?? missing?.const;
+    const detail = values?.join(", ") ?? value;
     return `${instancePath || "/"}: ${message}${detail ? `: ${detail}` : ""}`;
 }

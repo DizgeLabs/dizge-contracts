@@ -3,10 +3,9 @@
 The shapes dizge services exchange: HTTP bodies, operations, events and error codes. The files are
 YAML, the wire is JSON.
 
-**Status:** there is no contract yet, they are added one by one. The generator does not write `tag`
-and `oneOf` in TypeScript yet. Everything else it checks and generates: JSON Schemas, and types,
-operations, events and error codes in both languages. [docs/hard-cases.md](docs/hard-cases.md) lists
-what the tool has to get right.
+**Status:** there is no contract yet, they are added one by one. The generator checks the contracts
+and generates JSON Schemas, and types, operations, events and error codes in Rust and TypeScript.
+[docs/hard-cases.md](docs/hard-cases.md) lists what the tool has to get right.
 
 ## Layout
 
@@ -208,6 +207,11 @@ generated too, except their `tests/`.
   problem.
 - `uuid` and `timestamp` are a `string`. `new Date()` would drop digits of a timestamp.
 - An `enum` is a union of its values. One in a field is named after both, such as `ImageDtoFormat`.
+- A `oneOf` is a union of the types it names. The `tag` is a field with one value, so
+  `media.type === "photo"` tells TypeScript which type it has. A type without a tag is found with
+  `"type" in result`.
+- The readers use `ajv`, which makes code while it runs. They do not work in a page that forbids
+  `eval`.
 - `operations.getImage` has the `method` and the `path` of an operation, and
   `errors.IMAGE_NOT_FOUND` is its status.
 - `events["images.image.resized"](data)` reads the data of an event.
