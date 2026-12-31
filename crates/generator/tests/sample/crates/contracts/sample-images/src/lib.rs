@@ -176,13 +176,6 @@ pub enum PreviewRequestKind {
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct RenameImageRequest {
-    pub name: ImageName,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub note: Option<Option<String>>,
-}
-
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct ResizeAttempt {
     pub error: Option<ImageError>,
     #[serde(rename = "retryAt")]
@@ -253,7 +246,60 @@ pub struct Photo {
     pub metadata: Option<Option<Metadata>>,
 }
 
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ImagePlace {
+    #[serde(rename = "folderId")]
+    pub folder_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(untagged)]
+pub enum ImageSource {
+    UploadedFile(UploadedFile),
+    WebAddress(WebAddress),
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(tag = "type", rename = "file")]
+pub struct UploadedFile {
+    #[serde(rename = "fileName")]
+    pub file_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(tag = "type", rename = "web")]
+pub struct WebAddress {
+    pub url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct RenameImageRequest {
+    pub name: ImageName,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<Option<String>>,
+}
+
 pub type ImageName = String;
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ResizeJob {
+    pub status: ResizeJobStatus,
+    #[serde(rename = "finishedAt")]
+    pub finished_at: Option<String>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum ResizeJobStatus {
+    #[serde(rename = "queued")]
+    Queued,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "failed")]
+    Failed,
+}
 
 pub type Pixels = i64;
 

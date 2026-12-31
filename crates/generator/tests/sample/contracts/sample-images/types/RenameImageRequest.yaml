@@ -1,4 +1,0 @@
-RenameImageRequest:
-  fields:
-    name: ImageName
-    note?: string | null

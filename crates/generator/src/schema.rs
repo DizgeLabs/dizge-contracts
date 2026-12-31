@@ -154,12 +154,20 @@ impl Contract {
             rules.push(json!({ "pattern": NOT_BLANK }));
         }
         for (field, table) in &definition.when {
-            let mut fields = definition.fields.iter().flatten();
-            let decides = fields.find(|(name, _)| name.name == *field);
-            let type_ref = decides.and_then(|(_, field)| field.type_ref.as_ref());
+            let field_of = |name: &str| {
+                let mut fields = definition.fields.iter().flatten();
+                fields.find(|(field, _)| field.name == name)
+            };
+            let type_ref = field_of(field).and_then(|(_, field)| field.type_ref.as_ref());
             for (Values(values), held) in table {
                 let mut properties = Map::new();
+                // A field without `?` is required anyway.
+                let mut required = Vec::new();
                 for (other, held) in held {
+                    let optional = field_of(other).is_some_and(|(field, _)| field.optional);
+                    if optional && *held != Held::Absent {
+                        required.push(other.as_str());
+                    }
                     let schema = match held {
                         Held::Null => json!({ "type": "null" }),
                         Held::Absent => json!(false),
@@ -168,9 +176,13 @@ impl Contract {
                     properties.insert(other.clone(), schema);
                 }
                 let value = one_value_of(values, type_ref);
+                let mut then = json!({ "properties": properties });
+                if !required.is_empty() {
+                    then["required"] = json!(required);
+                }
                 rules.push(json!({
                     "if": { "properties": { field: value }, "required": [field] },
-                    "then": { "properties": properties },
+                    "then": then,
                 }));
             }
         }

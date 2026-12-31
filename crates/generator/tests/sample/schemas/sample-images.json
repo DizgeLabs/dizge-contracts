@@ -672,26 +672,6 @@
         }
       ]
     },
-    "RenameImageRequest": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "$ref": "#/$defs/ImageName"
-        },
-        "note": {
-          "if": {
-            "type": "null"
-          },
-          "else": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "additionalProperties": false
-    },
     "ResizeAttempt": {
       "type": "object",
       "properties": {
@@ -1044,10 +1024,299 @@
       ],
       "additionalProperties": false
     },
+    "ImagePlace": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          }
+        },
+        "position": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "folderId"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "folderId": {
+                "anyOf": [
+                  {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                ]
+              }
+            },
+            "required": [
+              "folderId"
+            ]
+          },
+          "then": {
+            "properties": {
+              "position": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "position"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "folderId": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "folderId"
+            ]
+          },
+          "then": {
+            "properties": {
+              "position": false
+            }
+          }
+        }
+      ]
+    },
+    "ImageSource": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "file",
+            "web"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "file"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/UploadedFile"
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "web"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/WebAddress"
+          }
+        }
+      ]
+    },
+    "UploadedFile": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "file"
+        },
+        "fileName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "fileName"
+      ],
+      "additionalProperties": false
+    },
+    "WebAddress": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "web"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "RenameImageRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/ImageName"
+        },
+        "note": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
     "ImageName": {
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
       "maxLength": 20
+    },
+    "ResizeJob": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "queued",
+            "done",
+            "failed"
+          ]
+        },
+        "finishedAt": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
+          }
+        },
+        "error": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "status",
+        "finishedAt",
+        "error"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "anyOf": [
+                  {
+                    "const": "queued"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "finishedAt": {
+                "type": "null"
+              },
+              "error": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "anyOf": [
+                  {
+                    "const": "done"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "finishedAt": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
+              },
+              "error": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "anyOf": [
+                  {
+                    "const": "failed"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "finishedAt": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
+              },
+              "error": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
     },
     "Pixels": {
       "type": "integer",

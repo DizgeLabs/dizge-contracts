@@ -288,16 +288,6 @@ struct PreviewRequest_ {
 checked! { PreviewRequest PreviewRequest_ }
 
 #[derive(Deserialize)]
-#[serde(remote = "RenameImageRequest", deny_unknown_fields)]
-struct RenameImageRequest_ {
-    #[serde(deserialize_with = "Deserialize::deserialize")]
-    pub name: ImageName,
-    #[serde(default, deserialize_with = "present")]
-    pub note: Option<Option<String>>,
-}
-checked! { RenameImageRequest RenameImageRequest_ }
-
-#[derive(Deserialize)]
 #[serde(remote = "ResizeAttempt", deny_unknown_fields)]
 struct ResizeAttempt_ {
     #[serde(deserialize_with = "Deserialize::deserialize")]
@@ -377,6 +367,63 @@ struct Photo_ {
     pub metadata: Option<Option<Metadata>>,
 }
 tagged! { Photo Photo_ "type" }
+
+#[derive(Deserialize)]
+#[serde(remote = "ImagePlace", deny_unknown_fields)]
+struct ImagePlace_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    #[serde(rename = "folderId")]
+    pub folder_id: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub position: Option<i64>,
+}
+checked! { ImagePlace ImagePlace_ }
+
+one_of! {
+    ImageSource "type":
+    Some("file") => UploadedFile,
+    Some("web") => WebAddress,
+}
+
+#[derive(Deserialize)]
+#[serde(remote = "UploadedFile", deny_unknown_fields)]
+struct UploadedFile_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    #[serde(rename = "fileName")]
+    pub file_name: String,
+}
+tagged! { UploadedFile UploadedFile_ "type" }
+
+#[derive(Deserialize)]
+#[serde(remote = "WebAddress", deny_unknown_fields)]
+struct WebAddress_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub url: String,
+}
+tagged! { WebAddress WebAddress_ "type" }
+
+#[derive(Deserialize)]
+#[serde(remote = "RenameImageRequest", deny_unknown_fields)]
+struct RenameImageRequest_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub name: ImageName,
+    #[serde(default, deserialize_with = "present")]
+    pub note: Option<Option<String>>,
+}
+checked! { RenameImageRequest RenameImageRequest_ }
+
+#[derive(Deserialize)]
+#[serde(remote = "ResizeJob", deny_unknown_fields)]
+struct ResizeJob_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub status: ResizeJobStatus,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    #[serde(rename = "finishedAt")]
+    pub finished_at: Option<String>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub error: Option<String>,
+}
+checked! { ResizeJob ResizeJob_ }
 
 #[derive(Deserialize)]
 #[serde(remote = "ImageResizedData", deny_unknown_fields)]

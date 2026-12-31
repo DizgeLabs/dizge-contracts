@@ -1,0 +1,10 @@
+ResizeJob:
+  fields:
+    status: { enum: [queued, done, failed] }
+    finishedAt: timestamp | null
+    error: string | null
+  when:
+    status:
+      queued: { finishedAt: null, error: null }
+      done: { finishedAt: timestamp, error: null }
+      failed: { finishedAt: timestamp, error: string }

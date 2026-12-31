@@ -1,0 +1,11 @@
+RenameImageRequest:
+  fields:
+    name: ImageName
+    note?: string | null
+
+ImageName:
+  type: string
+  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+  maxLength: 20
+  valid: [beach, beach-2026]
+  invalid: [Beach, beach-, my beach]

@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import {
   readImageDto,
+  readImagePlace,
   readImageSize,
   readListImagesQuery,
   readPreviewRequest,
@@ -145,6 +146,16 @@ test("a value decides what other fields hold", () => {
     [{ error: "timeout" }, "/error: must be null"],
     [{ status: "failed" }, "/error: must be equal to one of"],
     [{ ...failed, finishedAt: null }, "/finishedAt: must be string"],
+  ]);
+});
+
+test("a field that a table describes is there", () => {
+  const place = { folderId: null };
+
+  assertFine(readImagePlace, place, [{}, { folderId: ID, position: 3 }]);
+  assertRefused(readImagePlace, place, [
+    [{ folderId: ID }, "/: must have required property 'position'"],
+    [{ position: 3 }, "/position: must be absent"],
   ]);
 });
 

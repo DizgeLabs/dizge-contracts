@@ -1,0 +1,8 @@
+ImagePlace:
+  fields:
+    folderId: uuid | null
+    position?: integer
+  when:
+    folderId:
+      uuid: { position: integer }
+      null: { position: absent }

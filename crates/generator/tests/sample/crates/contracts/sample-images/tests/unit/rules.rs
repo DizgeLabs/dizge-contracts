@@ -3,8 +3,8 @@
 use std::fmt::Debug;
 
 use dizge_contracts_sample_images::{
-    ImageDto, ImageSize, ListImagesQuery, PreviewRequest, ResizeAttempt, SearchImagesRequest,
-    UpdateImageRequest,
+    ImageDto, ImagePlace, ImageSize, ListImagesQuery, PreviewRequest, ResizeAttempt,
+    SearchImagesRequest, UpdateImageRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -193,6 +193,22 @@ fn a_value_decides_what_other_fields_hold() {
                 with(failed, &json!({ "finishedAt": null })),
                 "/finishedAt: null is not of type",
             ),
+        ],
+    );
+}
+
+#[test]
+fn a_field_that_a_table_describes_is_there() {
+    let place = json!({ "folderId": null });
+    assert_fine::<ImagePlace>(&place, &[json!({ "folderId": ID, "position": 3 })]);
+    assert_refused::<ImagePlace>(
+        &place,
+        &[
+            (
+                json!({ "folderId": ID }),
+                ": \"position\" is a required property",
+            ),
+            (json!({ "position": 3 }), "/position: "),
         ],
     );
 }

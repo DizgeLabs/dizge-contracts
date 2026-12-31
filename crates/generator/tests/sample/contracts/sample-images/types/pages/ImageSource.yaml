@@ -1,0 +1,12 @@
+ImageSource:
+  oneOf: [UploadedFile, WebAddress]
+
+UploadedFile:
+  tag: { type: file }
+  fields:
+    fileName: string
+
+WebAddress:
+  tag: { type: web }
+  fields:
+    url: string

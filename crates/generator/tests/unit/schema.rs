@@ -271,6 +271,22 @@ A:
 }
 
 #[test]
+fn a_field_that_a_table_describes_is_there() {
+    assert_schema(
+        "
+A:
+  fields: { id: integer | null, after?: integer | null }
+  when: { id: { integer: { after: integer }, null: { after: null } } }
+",
+        &[
+            json!({ "id": 1, "after": 2 }),
+            json!({ "id": null, "after": null }),
+        ],
+        &[json!({ "id": 1 }), json!({ "id": null })],
+    );
+}
+
+#[test]
 fn a_tag_is_a_field_with_one_value() {
     assert_schema(
         "A: { tag: { type: image }, fields: { id?: integer } }",

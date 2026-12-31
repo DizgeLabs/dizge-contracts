@@ -109,11 +109,6 @@ export type PreviewRequestKind =
     | "any"
     | "none";
 
-export interface RenameImageRequest {
-    name: ImageName;
-    note?: string | null;
-}
-
 export interface ResizeAttempt {
     error: ImageError | null;
     retryAt: string | null;
@@ -165,7 +160,42 @@ export interface Photo {
     metadata?: Metadata | null;
 }
 
+export interface ImagePlace {
+    folderId: string | null;
+    position?: number;
+}
+
+export type ImageSource =
+    | UploadedFile
+    | WebAddress;
+
+export interface UploadedFile {
+    type: "file";
+    fileName: string;
+}
+
+export interface WebAddress {
+    type: "web";
+    url: string;
+}
+
+export interface RenameImageRequest {
+    name: ImageName;
+    note?: string | null;
+}
+
 export type ImageName = string;
+
+export interface ResizeJob {
+    status: ResizeJobStatus;
+    finishedAt: string | null;
+    error: string | null;
+}
+
+export type ResizeJobStatus =
+    | "queued"
+    | "done"
+    | "failed";
 
 export type Pixels = number;
 
@@ -191,7 +221,6 @@ export function readListImagesQuery(value: unknown): ListImagesQuery;
 export function readMetadata(value: unknown): Metadata;
 export function readOddNames(value: unknown): OddNames;
 export function readPreviewRequest(value: unknown): PreviewRequest;
-export function readRenameImageRequest(value: unknown): RenameImageRequest;
 export function readResizeAttempt(value: unknown): ResizeAttempt;
 export function readSearchImagesRequest(value: unknown): SearchImagesRequest;
 export function readUpdateImageRequest(value: unknown): UpdateImageRequest;
@@ -201,7 +230,13 @@ export function readPainting(value: unknown): Painting;
 export function readLink(value: unknown): Link;
 export function readMedia(value: unknown): Media;
 export function readPhoto(value: unknown): Photo;
+export function readImagePlace(value: unknown): ImagePlace;
+export function readImageSource(value: unknown): ImageSource;
+export function readUploadedFile(value: unknown): UploadedFile;
+export function readWebAddress(value: unknown): WebAddress;
+export function readRenameImageRequest(value: unknown): RenameImageRequest;
 export function readImageName(value: unknown): ImageName;
+export function readResizeJob(value: unknown): ResizeJob;
 export function readPixels(value: unknown): Pixels;
 export function readTag(value: unknown): Tag;
 export function readTags(value: unknown): Tags;
