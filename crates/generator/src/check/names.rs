@@ -43,7 +43,24 @@ impl Check<'_> {
         if contract.languages.contains(&Language::Rust) {
             self.rust_names(&objects);
         }
+        if contract.languages.contains(&Language::TypeScript) {
+            self.javascript_names(&objects);
+        }
         self.enums_of_fields(&objects);
+    }
+
+    /// `{ "__proto__": 1 }` in the code of JavaScript is an object without this field.
+    fn javascript_names(&mut self, objects: &[Object]) {
+        for object in objects {
+            let tag = self.contract.types.get(object.name);
+            let tag = tag.and_then(|definition| definition.tag.as_ref());
+            let mut names = object.fields.keys().map(|field| &field.name);
+            if names.any(|name| name == "__proto__")
+                || tag.is_some_and(|tag| tag.field == "__proto__")
+            {
+                self.report(object.place, "JavaScript cannot have a field `__proto__`");
+            }
+        }
     }
 
     fn rust_names(&mut self, objects: &[Object]) {

@@ -541,13 +541,15 @@ export default {
         },
         "imageURL": {
           "type": "string"
-        }
+        },
+        "constructor": {}
       },
       "required": [
         "type",
         "self",
         "2x",
-        "imageURL"
+        "imageURL",
+        "constructor"
       ],
       "additionalProperties": false,
       "description": "Names that a language keeps for itself or cannot write."

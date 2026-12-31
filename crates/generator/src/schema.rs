@@ -159,6 +159,9 @@ impl Contract {
                 fields.find(|(field, _)| field.name == name)
             };
             let type_ref = field_of(field).and_then(|(_, field)| field.type_ref.as_ref());
+            let nullable = type_ref.is_some_and(|type_ref| type_ref.nullable);
+            let values = table.keys().flat_map(|Values(values)| values);
+            let one_value = values.filter(|value| *value != "null").count() == 1;
             for (Values(values), held) in table {
                 let mut properties = Map::new();
                 // A field without `?` is required anyway.
@@ -175,7 +178,7 @@ impl Contract {
                     };
                     properties.insert(other.clone(), schema);
                 }
-                let value = one_value_of(values, type_ref);
+                let value = one_value_of(values, nullable, one_value);
                 let mut then = json!({ "properties": properties });
                 if !required.is_empty() {
                     then["required"] = json!(required);
@@ -202,15 +205,17 @@ impl Contract {
     }
 }
 
-/// The values of a row. `uuid` in the table of a `uuid | null` is every value but null.
-fn one_value_of(values: &[String], type_ref: Option<&TypeRef>) -> Value {
-    let nullable = type_ref.filter(|type_ref| type_ref.nullable);
-    let values = values.iter().map(|value| match nullable {
-        Some(_) if value == "null" => json!({ "type": "null" }),
-        Some(type_ref) if *value == type_ref.without_null() => {
+/// The values of a row. A table lists every value of its field, so a value that is alone next to null,
+/// such as `uuid` for a `uuid | null`, stands for everything but null.
+fn one_value_of(values: &[String], nullable: bool, one_value: bool) -> Value {
+    let values = values.iter().map(|value| {
+        if nullable && value == "null" {
+            json!({ "type": "null" })
+        } else if nullable && one_value {
             json!({ "not": { "type": "null" } })
+        } else {
+            json!({ "const": value })
         }
-        _ => json!({ "const": value }),
     });
     json!({ "anyOf": values.collect::<Vec<_>>() })
 }

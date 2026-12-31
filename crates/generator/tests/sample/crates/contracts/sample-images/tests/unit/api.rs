@@ -70,7 +70,8 @@ fn subject_of(event: &str, data: &Value) -> Option<String> {
 fn the_data_of_an_event_is_found_by_the_type_of_the_event() {
     let resized = json!({ "imageId": ID, "sizes": [size()] });
     let photo = json!({ "type": "photo", "width": 640 });
-    let names = json!({ "type": "sea", "self": "self", "2x": false, "imageURL": "" });
+    let names =
+        json!({ "type": "sea", "self": "self", "2x": false, "imageURL": "", "constructor": "" });
 
     let subject = subject_of("images.image.resized", &resized);
     assert_eq!(subject.as_deref(), Some(ID));

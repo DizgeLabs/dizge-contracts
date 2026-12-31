@@ -462,3 +462,21 @@ fn a_schema_that_no_language_can_use_is_refused() {
         ["Name: `$ref: #/$defs/Tga` leads to no type"]
     );
 }
+
+#[test]
+fn a_table_tells_the_text_null_from_null() {
+    let types = |mode| {
+        format!(
+            "Mode: {{ enum: ['null', dark] }}\n\
+             A: {{ fields: {{ mode: {mode} }}, when: {{ mode: {{ 'null': {{}}, dark: {{}} }} }} }}"
+        )
+    };
+
+    assert_eq!(problems_of_types(&types("Mode")), NONE);
+    assert_eq!(
+        problems_of_types(&types("Mode | null")),
+        [
+            "A.when.mode: `null` would be the text and null; give the value of the `enum` another name"
+        ]
+    );
+}

@@ -3,6 +3,7 @@
 mod check;
 mod contract;
 mod definition;
+mod endless;
 mod names;
 mod operation;
 mod rules;

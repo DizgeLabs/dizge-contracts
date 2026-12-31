@@ -52,7 +52,13 @@ test("an error code has the status of its answer", () => {
 test("the data of an event is read by the type of the event", () => {
   const resized: ImageResizedData = { imageId: ID, sizes: [size] };
   const photo: Photo = { type: "photo", width: 640 };
-  const names = { type: "sea", self: "self", "2x": false, imageURL: "" };
+  const names = {
+    type: "sea",
+    self: "self",
+    "2x": false,
+    imageURL: "",
+    constructor: "",
+  };
 
   assert.deepEqual(events["images.image.resized"](resized), resized);
   assert.deepEqual(events["images.photo.added"](photo), photo);

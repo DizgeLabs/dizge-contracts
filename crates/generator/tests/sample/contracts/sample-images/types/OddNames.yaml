@@ -6,3 +6,4 @@ OddNames:
     2x: boolean
     x-image.id?: uuid
     imageURL: string
+    constructor: any

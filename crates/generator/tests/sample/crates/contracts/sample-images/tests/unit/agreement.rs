@@ -1,8 +1,10 @@
 //! Rust and the JSON Schema give the same answer, also for JSON that nobody thought of.
 //!
 //! The test spoils a good record in every place by itself, so a new rule needs no cases of its own.
+//! `agreement.test.ts` of the TypeScript package asks for the answers and compares its own with them.
 
 use std::collections::BTreeSet;
+use std::{env, fs};
 
 use dizge_contracts_sample_images::*;
 use jsonschema::{Registry, RegistryBuilder, Validator};
@@ -63,7 +65,9 @@ fn spoiled(record: &Value) -> Vec<Value> {
             }
         }
         Value::Object(fields) => {
-            all.push(with(record.clone(), &json!({ "unknown": 1 })));
+            for name in ["unknown", "__proto__", "constructor"] {
+                all.push(with(record.clone(), &json!({ name: 1 })));
+            }
             for (name, value) in fields {
                 all.push(without(record.clone(), name));
                 for value in spoiled(value) {
@@ -76,25 +80,28 @@ fn spoiled(record: &Value) -> Vec<Value> {
     all
 }
 
-fn assert_agree<T: DeserializeOwned>(name: &str, record: &Value) {
+/// Adds the name, the record and whether it was accepted to the answers.
+fn assert_agree<T: DeserializeOwned>(name: &str, record: &Value, answers: &mut Vec<Value>) {
     let validator = validator(name);
     assert!(validator.is_valid(record), "{name}: {record}");
     for record in spoiled(record).iter().chain([record]) {
         let read = serde_json::from_str::<T>(&record.to_string());
-        let answer = read.map_or_else(|error| error.to_string(), |_| "accepted".to_owned());
-        let accepted = answer == "accepted";
+        let accepted = read.is_ok();
         assert_eq!(
             accepted,
             validator.is_valid(record),
-            "{name}: {record}\nRust: {answer}"
+            "{name}: {record}\nRust: {:?}",
+            read.err()
         );
+        answers.push(json!([name, record, accepted]));
     }
 }
 
 macro_rules! assert_agree {
     ($($type:ident: $record:expr,)+) => {{
-        $(assert_agree::<$type>(stringify!($type), &$record);)+
-        BTreeSet::from([$(stringify!($type)),+])
+        let mut answers = Vec::new();
+        $(assert_agree::<$type>(stringify!($type), &$record, &mut answers);)+
+        answers
     }};
 }
 
@@ -107,7 +114,7 @@ fn rust_and_the_json_schema_agree() {
     let version = json!({ "imageId": ID, "madeFrom": null });
     let file = json!({ "type": "file", "fileName": "beach.png" });
 
-    let checked = assert_agree! {
+    let answers = assert_agree! {
         CreateImageRequest: json!({ "name": "beach", "media": photo, "metadata": metadata }),
         Drawing: json!({ "type": "sketch" }),
         FilterByTag: json!({ "tag": "sea" }),
@@ -124,7 +131,7 @@ fn rust_and_the_json_schema_agree() {
         ListImagesQuery: json!({ "status": "done", "page": 2, "before": null }),
         Media: photo,
         Metadata: metadata,
-        OddNames: json!({ "type": "sea", "self": "2", "2x": true, "x-image.id": ID, "imageURL": "a" }),
+        OddNames: json!({ "type": "sea", "self": "2", "2x": true, "x-image.id": ID, "imageURL": "a", "constructor": "me" }),
         Painting: json!({ "type": "painting", "colors": ["red"], "frame": "oak" }),
         Photo: json!({ "type": "photo", "width": 640, "metadata": metadata }),
         PreviewRequest: json!({ "kind": "photo", "media": photo, "size": size() }),
@@ -142,12 +149,17 @@ fn rust_and_the_json_schema_agree() {
         WebAddress: json!({ "type": "web", "url": "https://a.b/c" }),
     };
 
+    let checked: BTreeSet<_> = answers.iter().map(|answer| answer[0].as_str()).collect();
     let schemas = schemas();
     let schema: Value = serde_json::from_str(schemas[FILE]).expect("the schema is JSON");
     let types = schema["$defs"].as_object().expect("types");
     let left: Vec<_> = types
         .keys()
-        .filter(|name| !checked.contains(name.as_str()))
+        .filter(|name| !checked.contains(&Some(name.as_str())))
         .collect();
     assert_eq!(left, ALIASES, "types without a record above");
+
+    if let Some(file) = env::var_os("AGREEMENT_FILE") {
+        fs::write(file, json!(answers).to_string()).expect("the answers are written");
+    }
 }

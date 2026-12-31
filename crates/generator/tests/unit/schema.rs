@@ -451,3 +451,26 @@ fn a_type_of_another_contract_is_in_its_own_file() {
     assert_eq!(fields["size"], json!({ "$ref": "disks.json#/$defs/Size" }));
     assert_eq!(fields["disk"], json!({ "$ref": "disks.json#/$defs/Disk" }));
 }
+
+#[test]
+fn a_value_of_an_enum_may_be_named_like_its_type() {
+    let types = "
+Mode: { enum: [Mode, Photo] }
+A:
+  fields: { mode: Mode | null, width?: integer }
+  when: { mode: { Mode: { width: absent }, Photo: { width: integer }, null: {} } }
+";
+    assert_schema(
+        types,
+        &[
+            json!({ "mode": "Mode" }),
+            json!({ "mode": "Photo", "width": 5 }),
+            json!({ "mode": null }),
+            json!({ "mode": null, "width": 5 }),
+        ],
+        &[
+            json!({ "mode": "Photo" }),
+            json!({ "mode": "Mode", "width": 5 }),
+        ],
+    );
+}

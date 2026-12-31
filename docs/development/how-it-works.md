@@ -56,7 +56,7 @@ Everything about tests is in a folder `tests`. For the generator that is `crates
 |---|---|
 | `unit/` | One part of the program at a time |
 | `integration/` | The program as a whole, and whether generated files and pages are up to date |
-| `sample/` | Two made-up contracts, and the packages generated from them. The tests in these packages use them as a service would. One of them spoils good JSON in every place and compares the answer of Rust with that of the JSON Schema. |
+| `sample/` | Two made-up contracts, and the packages generated from them. The tests in these packages use them as a service would. One of them spoils good JSON in every place, and compares the answers of the JSON Schema, Rust and TypeScript. |
 | `pages/` | The Rust examples of the pages. They are compiled and run. |
 
 The sample contains every part of the YAML notation. When you add a part, a test asks for it in the

@@ -124,3 +124,19 @@ fn names_that_only_rust_cannot_write_are_fine_without_rust() {
 
     assert_eq!(problems_in(vec![images]), NONE);
 }
+
+#[test]
+fn a_field_that_javascript_keeps_for_itself_is_refused() {
+    let types = "Image: { fields: { __proto__: string } }\n\
+                 Photo: { tag: { __proto__: photo }, fields: { constructor: string } }";
+    assert_eq!(problems(&[("types", types)]), NONE);
+
+    let mut images = contract("images", &[("types", types)]);
+    images.languages = [TypeScript].into();
+    assert_eq!(
+        problems_in(vec![images]),
+        ["Image", "Photo"].map(|name| {
+            format!("error: images: {name}: JavaScript cannot have a field `__proto__`")
+        })
+    );
+}

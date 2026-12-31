@@ -245,6 +245,7 @@ fn a_name_that_rust_cannot_write_has_another_one() {
         "2x": true,
         "x-image.id": ID,
         "imageURL": "https://a.b/c",
+        "constructor": "me",
     }));
 
     assert_eq!((&*read.type_, read._2x), ("sea", true));

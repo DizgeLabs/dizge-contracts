@@ -90,6 +90,7 @@ export interface OddNames {
     "2x": boolean;
     "x-image.id"?: string;
     imageURL: string;
+    constructor: unknown;
 }
 
 export type OddNamesSelf =

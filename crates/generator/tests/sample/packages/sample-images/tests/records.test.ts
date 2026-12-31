@@ -214,6 +214,7 @@ test("a name that is no plain word is written with quotes", () => {
     "2x": true,
     "x-image.id": ID,
     imageURL: "https://a.b/c",
+    constructor: "me",
   };
 
   const read = assertRead(readOddNames, names);

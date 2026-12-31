@@ -6,7 +6,13 @@ import schema from "./schema.js";
 const FILE = "sample-text-search.json";
 export const schemas = { [FILE]: schema };
 
-const ajv = new Ajv2020({ allErrors: true, strictTypes: false, verbose: true });
+const ajv = new Ajv2020({
+    allErrors: true,
+    // Every object of JavaScript has a `constructor`, also when the JSON has none.
+    ownProperties: true,
+    strictTypes: false,
+    verbose: true,
+});
 for (const [file, schema] of Object.entries(schemas)) {
     ajv.addSchema(schema, file);
 }

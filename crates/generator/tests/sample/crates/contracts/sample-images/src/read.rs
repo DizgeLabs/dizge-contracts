@@ -308,6 +308,8 @@ struct OddNames_ {
     #[serde(deserialize_with = "Deserialize::deserialize")]
     #[serde(rename = "imageURL")]
     pub image_url: String,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub constructor: serde_json::Value,
 }
 checked! { OddNames OddNames_ }
 

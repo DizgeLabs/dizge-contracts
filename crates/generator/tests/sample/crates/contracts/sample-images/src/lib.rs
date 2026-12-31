@@ -143,6 +143,7 @@ pub struct OddNames {
     pub x_image_id: Option<String>,
     #[serde(rename = "imageURL")]
     pub image_url: String,
+    pub constructor: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]

@@ -158,8 +158,8 @@ ImageVersion:
     madeFrom: ImageVersion | null
 ```
 
-Outside of a list, such a field needs `| null` or a `?`. Otherwise there is no last image, and no JSON
-could ever be complete.
+Outside of a list, such a field needs `| null` or a `?`. Otherwise there is no last image, and the JSON
+would never end. The program refuses that.
 
 ## Objects with unknown fields
 

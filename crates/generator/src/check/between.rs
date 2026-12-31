@@ -16,6 +16,14 @@ impl Check<'_> {
                 self.report(&place, "no field of this name has an `enum` or may be null");
                 continue;
             };
+            if known.iter().filter(|value| *value == "null").count() > 1 {
+                let hint = "give the value of the `enum` another name";
+                self.report(
+                    &place,
+                    &format!("`null` would be the text and null; {hint}"),
+                );
+                continue;
+            }
             let mut seen = HashSet::new();
             for (Values(values), held) in rules {
                 for value in values {

@@ -1,6 +1,7 @@
 //! Finds what is spelled well and still wrong, such as a type that does not exist.
 
 mod between;
+mod endless;
 mod names;
 mod rules;
 mod union;
@@ -248,6 +249,10 @@ pub fn problems_of(contracts: &Contracts) -> Vec<String> {
         check.events();
         check.errors();
         check.names();
+        // A type that is written wrong can look endless too.
+        if check.problems.is_empty() {
+            check.endless();
+        }
         problems.extend(check.problems);
     }
     problems
