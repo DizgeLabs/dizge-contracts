@@ -1,0 +1,11 @@
+PreviewRequest:
+  fields:
+    kind: { enum: [photo, drawing, any, none] }
+    media: Media | null
+    size?: ImageSize
+  when:
+    kind:
+      photo: { media: Photo }
+      drawing: { media: Drawing }
+      any: {}
+      none: { media: null, size: absent }

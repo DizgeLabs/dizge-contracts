@@ -1,0 +1,9 @@
+ResizeAttempt:
+  fields:
+    error: ImageError | null
+    retryAt: timestamp | null
+  when:
+    error:
+      timeout: { retryAt: timestamp }
+      too-large: {}
+      unreadable, null: { retryAt: null }

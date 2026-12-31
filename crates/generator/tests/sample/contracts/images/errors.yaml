@@ -1,0 +1,5 @@
+404:
+  IMAGE_NOT_FOUND: No image has this id.
+  FOLDER_NOT_FOUND:
+
+409: [IMAGE_NAME_TAKEN]

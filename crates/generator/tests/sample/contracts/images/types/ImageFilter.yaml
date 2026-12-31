@@ -1,0 +1,11 @@
+ImageFilter:
+  doc: A tag, or a list of filters.
+  schema:
+    anyOf:
+      - $ref: "#/$defs/FilterByTag"
+      - type: array
+        items: { $ref: "#/$defs/ImageFilter" }
+
+FilterByTag:
+  fields:
+    tag: Tag

@@ -1,0 +1,8 @@
+ImageSize:
+  fields:
+    width: Pixels
+    height: Pixels
+    scale: { type: number, min: 0, max: 4 }
+    format: { enum: [png, webp] }
+    public: boolean
+    colors?: { type: "string[]", minItems: 1, maxItems: 2, unique: true }

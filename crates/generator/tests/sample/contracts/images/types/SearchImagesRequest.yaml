@@ -1,0 +1,5 @@
+SearchImagesRequest:
+  fields:
+    search: SearchRequest
+    without?: SearchText[]
+    filter?: ImageFilter | null

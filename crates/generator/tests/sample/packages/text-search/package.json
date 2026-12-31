@@ -1,0 +1,20 @@
+{
+  "//": "Generated from contracts/text-search. Do not edit.",
+  "name": "dizge-contracts-text-search",
+  "version": "0.0.1",
+  "description": "The types of the contract text-search",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "types": "./index.d.ts",
+    "default": "./index.js"
+  },
+  "files": [
+    "index.d.ts",
+    "index.js",
+    "schema.js"
+  ],
+  "dependencies": {
+    "ajv": "^8.21.0"
+  }
+}

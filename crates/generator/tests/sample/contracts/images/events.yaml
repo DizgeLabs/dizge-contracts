@@ -1,0 +1,15 @@
+images.image.resized:
+  doc: Every size is ready.
+  data: ImageResizedData
+  subject: imageId
+  fields:
+    imageId: uuid
+    sizes: ImageSize[]
+
+images.photo.added:
+  data: Photo
+  subject: null
+
+images.names.changed:
+  data: OddNames
+  subject: type

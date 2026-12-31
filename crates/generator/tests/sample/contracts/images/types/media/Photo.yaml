@@ -1,0 +1,5 @@
+Photo:
+  tag: { type: photo }
+  fields:
+    width: Pixels
+    metadata?: Metadata | null

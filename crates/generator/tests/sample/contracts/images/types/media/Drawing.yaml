@@ -1,0 +1,13 @@
+Drawing:
+  oneOf: [Sketch, Painting]
+
+Sketch:
+  doc: Has nothing but its tag.
+  tag: { type: sketch }
+  fields: {}
+
+Painting:
+  tag: { type: painting }
+  open: true
+  fields:
+    colors: string[]

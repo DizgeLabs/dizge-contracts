@@ -1,0 +1,7 @@
+ListImagesQuery:
+  fields:
+    status?: ImageStatus
+    cursor?: string
+    page?: { type: integer, min: 1 }
+    before?: timestamp | null
+  atMostOne: [cursor, page, before]

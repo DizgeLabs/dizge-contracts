@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use crate::list::{CONTRACTS, HEADER, folder, refusal_of, run};
+use crate::list::{HEADER, folder, refusal_of, run};
+use crate::sample::SAMPLE;
 
 const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
@@ -41,26 +42,39 @@ fn repository(name: &str) -> String {
     root
 }
 
-#[test]
-fn the_generated_files_are_up_to_date() {
-    let root = repository("written");
+/// Generates the files of `root` again, somewhere else. `command` is what a developer runs then.
+fn assert_up_to_date(name: &str, root: &str, command: &str) {
+    let old = Path::new(root);
+    let root = repository(name);
 
-    let output = run(&[CONTRACTS, &root]);
+    let output = run(&[&format!("{}/contracts", old.display()), &root]);
 
     assert!(output.status.success());
     assert_eq!(output.stdout, b"");
     for folder in ["schemas", "crates/contracts", "packages"] {
         let written = files_in(&Path::new(&root).join(folder));
-        let mut files = files_in(&Path::new(REPOSITORY).join(folder));
+        let mut files = files_in(&old.join(folder));
         files.retain(|name, _| !name.contains("/tests/") && name != ".gitkeep");
 
         let names: Vec<_> = files.keys().collect();
         assert_eq!(written.keys().collect::<Vec<_>>(), names, "in {folder}");
         for (name, text) in written {
-            let old = format!("{folder}/{name} is old, run `cargo run -- contracts .`");
+            let old = format!("{folder}/{name} is old, run `{command}`");
             assert!(files[&name] == text, "{old}");
         }
     }
+}
+
+#[test]
+fn the_generated_files_are_up_to_date() {
+    assert_up_to_date("written", REPOSITORY, "cargo run -- contracts .");
+}
+
+#[test]
+fn the_generated_files_of_the_sample_are_up_to_date() {
+    let sample = "crates/generator/tests/sample";
+    let command = format!("cargo run -- {sample}/contracts {sample}");
+    assert_up_to_date("written-sample", SAMPLE, &command);
 }
 
 #[test]

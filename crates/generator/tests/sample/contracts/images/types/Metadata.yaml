@@ -1,0 +1,7 @@
+Metadata:
+  doc: What the camera wrote. Every camera has fields of its own.
+  open: true
+  fields:
+    camera: string
+    lens?: object
+    raw: any

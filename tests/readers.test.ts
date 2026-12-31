@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { globSync } from "node:fs";
 import { test } from "node:test";
 
-for (const file of globSync("packages/*/index.js")) {
+const files = globSync([
+  "packages/*/index.js",
+  "crates/generator/tests/sample/packages/*/index.js",
+]);
+
+for (const file of files) {
   // JavaScript cannot read every pattern that Rust can. This finds one when it is written.
   test(`every schema of ${file} works in JavaScript`, async (context) => {
     const warnings = context.mock.method(console, "warn", () => {});

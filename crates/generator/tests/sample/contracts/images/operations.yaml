@@ -1,0 +1,38 @@
+listImages:
+  http: GET /images
+  query: ListImagesQuery
+  returns: page of ImageDto
+
+createImage:
+  http: POST /images
+  body: CreateImageRequest
+  returns: ImageDto
+
+getImage:
+  http: GET /images/{imageId}
+  returns: ImageDto
+
+updateImage:
+  doc: Leaves the sizes as they are.
+  http: PATCH /images/{imageId}
+  body: UpdateImageRequest
+  returns: ImageDto
+
+deleteImage:
+  http: DELETE /images/{imageId}
+  returns: ImageDto
+
+replaceMetadata:
+  http: PUT /images/{imageId}/metadata
+  body: Metadata
+  returns: Metadata
+
+searchImages:
+  http: POST /images/search
+  query: ListImagesQuery
+  body: SearchImagesRequest
+  returns: cursor of ImageDto
+
+listFolders:
+  http: GET /folders
+  returns: list of Folder

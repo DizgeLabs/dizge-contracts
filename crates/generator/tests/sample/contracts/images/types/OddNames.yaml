@@ -1,0 +1,8 @@
+OddNames:
+  doc: Names that a language keeps for itself or cannot write.
+  fields:
+    type: string
+    self: { enum: [self, "2", low-light] }
+    2x: boolean
+    x-image.id?: uuid
+    imageURL: string

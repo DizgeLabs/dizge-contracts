@@ -1,0 +1,6 @@
+UpdateImageRequest:
+  doc: An absent field stays as it is, a null empties it.
+  fields:
+    name?: ImageName
+    caption?: { type: string | null, notBlank: true, minLength: 3, maxLength: 9 }
+    tags?: Tags | null

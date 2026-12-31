@@ -1,0 +1,4 @@
+Link:
+  doc: The only one without a tag.
+  fields:
+    url: string

@@ -1,0 +1,5 @@
+CreateImageRequest:
+  fields:
+    name: ImageName
+    media: Media
+    metadata?: Metadata

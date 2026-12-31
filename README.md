@@ -232,5 +232,13 @@ pnpm install               # after a contract is added, or uses another one
 The generator is in `crates/generator`. Its `templates` folder has the code that is the same in every
 package, `src` writes the rest.
 
-Cargo reads every `Cargo.toml` before it runs, so a broken one in `crates/contracts` stops the
-generator too. `git restore crates/contracts` brings it back.
+Everything about tests is in a `tests` folder. `crates/generator/tests/sample` has made-up contracts
+with every part of the notation, and the packages generated from them. The tests in these packages
+use them like a service does. After a change in the generator or in the sample, generate them again:
+
+```bash
+cargo run -- crates/generator/tests/sample/contracts crates/generator/tests/sample
+```
+
+Cargo reads every `Cargo.toml` before it runs, so a broken one in `crates/contracts` or in the sample
+stops the generator too. `git restore` with that folder brings it back.

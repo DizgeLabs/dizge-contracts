@@ -1,0 +1,6 @@
+SearchRequest:
+  fields:
+    text: SearchText
+    order?: SearchOrder
+
+SearchOrder: { enum: [newest, oldest] }

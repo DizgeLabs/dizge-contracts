@@ -1,0 +1,3 @@
+Media:
+  doc: Whatever becomes an image.
+  oneOf: [Photo, Drawing, Link]

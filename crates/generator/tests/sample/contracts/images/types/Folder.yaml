@@ -1,0 +1,6 @@
+Folder:
+  doc: Has folders of its own.
+  fields:
+    name: string
+    folders: Folder[]
+    imageIds: uuid[] | null
