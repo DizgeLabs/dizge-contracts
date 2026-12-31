@@ -1,7 +1,7 @@
 //! Generated from contracts/lib. Do not edit.
 //! Reads each type, then checks it with its JSON Schema.
 
-#![allow(non_camel_case_types, unused)]
+#![allow(non_camel_case_types, non_snake_case, unused)]
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -91,6 +91,23 @@ macro_rules! text {
     };
 }
 
+/// Writes the unknown fields of an open type. With the name of a known one, the JSON would have it twice.
+macro_rules! rest {
+    ($write:ident $($name:literal)*) => {
+        pub(super) fn $write<S: serde::Serializer>(
+            rest: &serde_json::Map<String, Value>,
+            serializer: S,
+        ) -> Result<S::Ok, S::Error> {
+            let names: &[&str] = &[$($name),*];
+            if let Some(name) = names.iter().find(|name| rest.contains_key(**name)) {
+                let problem = format!("`{name}` is in `rest`, but the contract names it");
+                return Err(serde::ser::Error::custom(problem));
+            }
+            rest.serialize(serializer)
+        }
+    };
+}
+
 macro_rules! checked {
     ($type:ident $fields:ident) => {
         impl<'de> Deserialize<'de> for $type {
@@ -117,6 +134,31 @@ macro_rules! tagged {
                     fields.remove($tag);
                 }
                 $fields::deserialize(record).map_err(D::Error::custom)
+            }
+        }
+    };
+}
+
+/// The contract has no rule for what is around the `T`, so serde alone reads it.
+macro_rules! plain {
+    ($type:ident<$of:ident> $fields:ident) => {
+        impl<'de, $of: Deserialize<'de>> Deserialize<'de> for $type<$of> {
+            fn deserialize<__D: Deserializer<'de>>(deserializer: __D) -> Result<Self, __D::Error> {
+                $fields::deserialize(Object(deserializer))
+            }
+        }
+    };
+}
+
+/// The schema checks everything around the `T`. The type that the code chose reads the `T` itself.
+macro_rules! generic {
+    ($type:ident<$of:ident> $fields:ident) => {
+        impl<'de, $of: Deserialize<'de>> Deserialize<'de> for $type<$of> {
+            fn deserialize<__D: Deserializer<'de>>(deserializer: __D) -> Result<Self, __D::Error> {
+                static VALIDATOR: LazyLock<Validator> =
+                    LazyLock::new(|| validator(stringify!($type)));
+                let record = checked_json(deserializer, &VALIDATOR)?;
+                $fields::deserialize(record).map_err(__D::Error::custom)
             }
         }
     };
@@ -218,3 +260,78 @@ text! {
     "degraded" => Degraded,
     "unhealthy" => Unhealthy,
 }
+
+#[derive(Deserialize)]
+#[serde(remote = "DataResponse", deny_unknown_fields)]
+#[serde(bound = "T: Deserialize<'de>")]
+struct DataResponse_<T> {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub data: T,
+}
+plain! { DataResponse<T> DataResponse_ }
+
+#[derive(Deserialize)]
+#[serde(remote = "ErrorResponse")]
+struct ErrorResponse_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub title: String,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub status: i64,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub detail: String,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub code: Code,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub context: Option<serde_json::Map<String, serde_json::Value>>,
+    #[serde(flatten)]
+    pub rest: serde_json::Map<String, serde_json::Value>,
+}
+rest! { rest_of_ErrorResponse "title" "status" "detail" "code" "context" }
+checked! { ErrorResponse ErrorResponse_ }
+
+#[derive(Deserialize)]
+#[serde(remote = "PagedResponse", deny_unknown_fields)]
+#[serde(bound = "T: Deserialize<'de>")]
+struct PagedResponse_<T> {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub data: Vec<T>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub page: PageInfo,
+}
+plain! { PagedResponse<T> PagedResponse_ }
+
+#[derive(Deserialize)]
+#[serde(remote = "PageInfo", deny_unknown_fields)]
+struct PageInfo_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub number: i64,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub size: i64,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub total: i64,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    #[serde(rename = "totalPages")]
+    pub total_pages: i64,
+}
+checked! { PageInfo PageInfo_ }
+
+#[derive(Deserialize)]
+#[serde(remote = "ValidationFailure", deny_unknown_fields)]
+struct ValidationFailure_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    #[serde(rename = "fieldErrors")]
+    pub field_errors: Vec<FieldError>,
+}
+checked! { ValidationFailure ValidationFailure_ }
+
+#[derive(Deserialize)]
+#[serde(remote = "FieldError", deny_unknown_fields)]
+struct FieldError_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub field: String,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub code: Option<Code>,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub message: String,
+}
+checked! { FieldError FieldError_ }

@@ -209,7 +209,7 @@ dependencies = [
 
 [[package]]
 name = "dizge-contracts-lib"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "jsonschema",
  "serde",
@@ -222,6 +222,7 @@ version = "0.0.1"
 dependencies = [
  "dizge-contracts-lib",
  "dizge-contracts-sample-images",
+ "serde",
  "serde_json",
 ]
 

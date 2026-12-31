@@ -151,6 +151,177 @@
         "degraded",
         "unhealthy"
       ]
+    },
+    "DataResponse": {
+      "type": "object",
+      "properties": {
+        "data": {}
+      },
+      "required": [
+        "data"
+      ],
+      "additionalProperties": false,
+      "description": "The answer to a request for one value."
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The name of the HTTP status. It is `Not Found` for 404.",
+          "allOf": [
+            {
+              "pattern": "[^\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"
+            }
+          ]
+        },
+        "status": {
+          "type": "integer",
+          "description": "The HTTP status of the answer.",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "detail": {
+          "type": "string",
+          "description": "What went wrong this time. For people.",
+          "allOf": [
+            {
+              "pattern": "[^\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"
+            }
+          ]
+        },
+        "code": {
+          "$ref": "#/$defs/Code"
+        },
+        "context": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "type": "object"
+          },
+          "description": "More about the error. What is in it depends on the code."
+        }
+      },
+      "required": [
+        "title",
+        "status",
+        "detail",
+        "code",
+        "context"
+      ],
+      "additionalProperties": true,
+      "description": "The answer to a request that is refused, or that fails. It follows RFC 9457."
+    },
+    "PagedResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {},
+          "description": "The values on this page."
+        },
+        "page": {
+          "$ref": "#/$defs/PageInfo"
+        }
+      },
+      "required": [
+        "data",
+        "page"
+      ],
+      "additionalProperties": false,
+      "description": "The answer to a request for a list. It holds one page of it."
+    },
+    "PageInfo": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "description": "Which page this is. The first one is 1.",
+          "minimum": 1
+        },
+        "size": {
+          "type": "integer",
+          "description": "How many values a page has at most.",
+          "minimum": 1
+        },
+        "total": {
+          "type": "integer",
+          "description": "How many values the whole list has.",
+          "minimum": 0
+        },
+        "totalPages": {
+          "type": "integer",
+          "description": "How many pages there are. It is 0 when the list is empty.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "number",
+        "size",
+        "total",
+        "totalPages"
+      ],
+      "additionalProperties": false
+    },
+    "ValidationFailure": {
+      "type": "object",
+      "properties": {
+        "fieldErrors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldError"
+          },
+          "description": "Every value that is refused."
+        }
+      },
+      "required": [
+        "fieldErrors"
+      ],
+      "additionalProperties": false,
+      "description": "The `context` of an error with the code `VALIDATION_ERROR`."
+    },
+    "FieldError": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "Which value, such as `body.size` or `query.page`. It is `body` when the body cannot be read.",
+          "allOf": [
+            {
+              "pattern": "[^\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"
+            }
+          ]
+        },
+        "code": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "$ref": "#/$defs/Code"
+          }
+        },
+        "message": {
+          "type": "string",
+          "description": "For people.",
+          "allOf": [
+            {
+              "pattern": "[^\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"
+            }
+          ]
+        }
+      },
+      "required": [
+        "field",
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "Code": {
+      "type": "string",
+      "description": "For programs. Each service adds its own codes, so one that is not in the list is fine too.",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
     }
   }
 }
