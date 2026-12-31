@@ -6,15 +6,17 @@ how the contract is written.
 
 ## Add the package
 
-The packages are not on crates.io yet (*planned*). Until then, take them from git:
+The packages are on [crates.io](https://crates.io/search?q=dizge-contracts), so a service takes them like any
+other crate:
 
 ```toml
 [dependencies]
-dizge-contracts-images = { git = "https://github.com/DizgeLabs/dizge-contracts", version = "0.0.1" }
+dizge-contracts-images = "0.0.1"
 serde_json = "1"
 ```
 
 To move to a new version of the contract, change `version` in this line. Until then nothing changes for you.
+[Releases](https://github.com/DizgeLabs/dizge-contracts/releases) says what changed in each version, and
 [Change a contract](change-a-contract.md) says which service has to move first.
 
 To try a contract that is only on your computer, use
