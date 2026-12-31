@@ -33,8 +33,11 @@ TypeScript packages from them.
   has a page of its own. A change of the contract is on them too.
 - YAML on a page is copied from the sample, without `sample-` in the names of the contracts.
 - Every version is `0.0.*`. A change of a contract raises the last number.
+- A tag such as `lib-v0.0.1` releases a package on crates.io, for good. Never push one without being asked.
 - Write documentation for someone who has never seen this repository. Explain a term where it first
   appears, or link to the heading that does. End a page with where to go next.
 - Run an example before you paste its output.
 - Examples are about a service that stores and resizes images.
+- A commit that changes `contracts/` changes only one contract and nothing else, except its pages. Its message
+  is the changelog of the next release, so it says what is different for those who use the package.
 - Start commit messages with `feat:`, `fix:` or `docs:`, and end them with `Assisted By Dizge`.

@@ -1,0 +1,98 @@
+# A tag such as `lib-v0.0.1` releases one package. See docs/development/release-a-package.md.
+name: release
+
+on:
+  push:
+    tags: ['*-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: dizgelabs/dizge-repo-kit/.github/workflows/rust.yml@v0.0.4
+
+  secrets:
+    uses: dizgelabs/dizge-repo-kit/.github/workflows/secrets.yml@v0.0.4
+
+  release:
+    needs: [check, secrets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # the login to crates.io
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: rustup toolchain install stable --profile minimal
+
+      - name: Find the package of the tag
+        id: find
+        shell: bash
+        run: |
+          package="dizge-contracts-${TAG%-v*}"
+          version="${TAG##*-v}"
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::the commit of $TAG is not on main"
+            exit 1
+          fi
+          here="$(cargo metadata --no-deps --format-version 1 |
+            jq -r --arg name "$package" '.packages[] | select(.name == $name and .publish != []) | .version')"
+          if [ -z "$here" ]; then
+            echo "::error::there is no package $package that may be released"
+            exit 1
+          fi
+          if [ "$here" != "$version" ]; then
+            echo "::error::the version in contract.yaml is $here, and the tag says $version"
+            exit 1
+          fi
+          # The first version is released by hand, before its tag.
+          if cargo info --registry crates-io "$package@$version" > /dev/null 2>&1; then
+            echo "$package $version is on crates.io already"
+            package=
+          fi
+          echo "package=$package" >> "$GITHUB_OUTPUT"
+
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: login
+        if: steps.find.outputs.package != ''
+      - run: cargo publish --locked --package "$PACKAGE"
+        if: steps.find.outputs.package != ''
+        env:
+          PACKAGE: ${{ steps.find.outputs.package }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.login.outputs.token }}
+
+  changelog:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the release on GitHub
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Open the release with its changelog
+        shell: bash
+        run: |
+          contract="${TAG%-v*}"
+          package="dizge-contracts-$contract"
+          version="${TAG##*-v}"
+          .github/changelog.sh "$contract" "$TAG" > notes.md
+          echo "[$package $version on crates.io](https://crates.io/crates/$package/$version)" >> notes.md
+          # It is there already when this job runs a second time.
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --latest=false --title "$package $version" --notes-file notes.md

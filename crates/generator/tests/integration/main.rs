@@ -1,5 +1,6 @@
 //! Tests that run the program.
 
+mod changelog;
 mod generate;
 mod list;
 mod pages;
