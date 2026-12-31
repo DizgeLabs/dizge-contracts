@@ -1,0 +1,13 @@
+ValidationFailure:
+  doc: The `context` of an error with the code `VALIDATION_ERROR`.
+  fields:
+    fieldErrors: { type: "FieldError[]", doc: Every value that is refused. }
+
+FieldError:
+  fields:
+    field:
+      type: string
+      notBlank: true
+      doc: Which value, such as `body.size` or `query.page`. It is `body` when the body cannot be read.
+    code: Code | null
+    message: { type: string, notBlank: true, doc: For people. }

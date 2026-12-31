@@ -95,6 +95,9 @@ explanation.
 **This list may be incomplete**, unlike an `enum`. A service may answer with a code that is not in it, so a
 caller always needs an answer to "some other error".
 
+The JSON that carries the code is the same for all services, so it is described once:
+[The answer when a request fails](contracts/lib/http.md).
+
 ---
 
 Next: [Change a contract](change-a-contract.md)

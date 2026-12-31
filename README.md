@@ -108,7 +108,7 @@ Error: /name: must match pattern "^[a-z0-9]+(-[a-z0-9]+)*$"
 
 | Contract | What it describes | Packages |
 |---|---|---|
-| [`lib`](docs/contracts/lib/README.md) | What all services have in common. So far that is `health`: how a service is, and the result of each of its checks. | [Rust](https://crates.io/crates/dizge-contracts-lib) |
+| [`lib`](docs/contracts/lib/README.md) | What all services have in common. So far that is `health`: how a service is, with the result of each of its checks, and `http`: what it answers when a request fails. | [Rust](https://crates.io/crates/dizge-contracts-lib) |
 
 ## Where to go next
 

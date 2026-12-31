@@ -27,7 +27,8 @@ to add the package and how to see what is in it:
 
 Each contract also has pages of its own. They say what it is for and show its JSON:
 
-- [`lib`](contracts/lib/README.md): what all services have in common, such as the report of their health
+- [`lib`](contracts/lib/README.md): what all services have in common, such as the report of their health and the
+  answer when a request fails
 
 ## You change the program
 

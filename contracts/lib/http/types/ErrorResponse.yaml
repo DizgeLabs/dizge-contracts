@@ -1,0 +1,11 @@
+ErrorResponse:
+  doc: The answer to a request that is refused, or that fails. It follows RFC 9457.
+  open: true
+  fields:
+    title: { type: string, notBlank: true, doc: The name of the HTTP status. It is `Not Found` for 404. }
+    status: { type: integer, min: 400, max: 599, doc: The HTTP status of the answer. }
+    detail: { type: string, notBlank: true, doc: What went wrong this time. For people. }
+    code: Code
+    context:
+      type: object | null
+      doc: More about the error. What is in it depends on the code.
