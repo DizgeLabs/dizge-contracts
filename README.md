@@ -130,8 +130,11 @@ Each type is under `$defs`. A type of another contract stays in the file of that
 
 ## Rust
 
-`crates/contracts` has a module for each contract, such as `dizge_contracts::images`. The modules
-are generated too. A new contract also needs its `pub mod` in `lib.rs`.
+`crates/contracts` has a package for each contract, such as `dizge-contracts-images`. A service
+takes only the packages it needs: `use dizge_contracts_images::ImageDto;`. The packages are
+generated too, except their `tests/`.
+
+A package has the `version` of its `contract.yaml`, so that has three numbers.
 
 - The types refuse an unknown field, an unknown value and an absent field that is required. They do
   not check patterns, limits and the rules between fields.
@@ -150,4 +153,5 @@ task check                 # before a push
 task test                  # every test
 ```
 
-The generator is in `crates/generator`.
+The generator is in `crates/generator`. Cargo reads every `Cargo.toml` before it runs, so a broken
+one in `crates/contracts` stops the generator too. `git restore crates/contracts` brings it back.

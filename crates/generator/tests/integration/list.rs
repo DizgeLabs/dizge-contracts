@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 pub const CONTRACTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts");
-pub const HEADER: (&str, &str) = ("images/contract.yaml", "contract: images\nversion: '1.0'\n");
+pub const HEADER: (&str, &str) = ("images/contract.yaml", "contract: images\nversion: 1.0.0\n");
 
 pub fn run(arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_dizge-contracts-generator"))
@@ -52,7 +52,7 @@ fn contracts_are_listed_with_all_their_parts() {
         &[
             (
                 "text-search/contract.yaml",
-                "contract: text-search\nversion: '2.1'\n",
+                "contract: text-search\nversion: 2.1.0\n",
             ),
             (
                 "text-search/types/shared.yaml",
@@ -60,7 +60,7 @@ fn contracts_are_listed_with_all_their_parts() {
             ),
             (
                 "images/contract.yaml",
-                "contract: images\nversion: '1.0'\nuse: { text-search: [Query, Sort] }\n",
+                "contract: images\nversion: 1.0.0\nuse: { text-search: [Query, Sort] }\n",
             ),
             (
                 "images/types/ImageDto.yaml",
@@ -88,7 +88,7 @@ fn contracts_are_listed_with_all_their_parts() {
     assert_eq!(
         listing_of(&folder),
         "\
-images 1.0
+images 1.0.0
   use text-search: Query, Sort
   type ImageDto: object
   type Format: png, webp
@@ -97,7 +97,7 @@ images 1.0
   operation listImages: GET /images -> page of ImageDto
   event image.resized: ResizedData
   error 404: IMAGE_NOT_FOUND, FORMAT_NOT_FOUND
-text-search 2.1
+text-search 2.1.0
   type Query: string
   type Sort: string
 "
@@ -106,7 +106,7 @@ text-search 2.1
 
 #[test]
 fn only_contract_yaml_is_required() {
-    assert_eq!(listing_of(&folder("small", &[HEADER])), "images 1.0\n");
+    assert_eq!(listing_of(&folder("small", &[HEADER])), "images 1.0.0\n");
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn the_types_are_in_the_order_of_the_file_names() {
 
     assert_eq!(
         listing_of(&folder("order", &written)),
-        "images 1.0\n  type A: uuid\n  type B: uuid\n  type C: uuid\n  type D: uuid\n  \
+        "images 1.0.0\n  type A: uuid\n  type B: uuid\n  type C: uuid\n  type D: uuid\n  \
          type E: uuid\n  type F: uuid\n"
     );
 }

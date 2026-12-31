@@ -4,7 +4,7 @@ use dizge_contracts_generator::{Contract, Contracts, from_yaml, problems_of};
 
 /// Each file is `(name, yaml)`. `types` stands for the whole folder.
 pub fn contract(name: &str, files: &[(&str, &str)]) -> Contract {
-    let header = format!("contract: {name}\nversion: '1.0'\n");
+    let header = format!("contract: {name}\nversion: 1.0.0\n");
     let mut contract: Contract = from_yaml("contract.yaml", &header).expect("the header is valid");
     for (file, yaml) in files {
         let read = match *file {
@@ -249,4 +249,17 @@ fn an_error_code_has_one_status() {
         problems(&[("errors", errors)]),
         ["410: `IMAGE_NOT_FOUND` is under another status too"]
     );
+}
+
+#[test]
+fn the_name_of_a_contract_is_part_of_a_package_name() {
+    for name in ["Images", "big_images", "big images"] {
+        assert_eq!(
+            problems_in(vec![contract(name, &[])]),
+            [format!(
+                "error: {name}: contract: write the name like `text-search`"
+            )]
+        );
+    }
+    assert_eq!(problems_in(vec![contract("s3-images", &[])]), NONE);
 }

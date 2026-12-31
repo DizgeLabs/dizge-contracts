@@ -1,9 +1,9 @@
-//! The Rust types of a contract.
+//! The Rust package of a contract.
 
 use heck::{ToSnakeCase, ToUpperCamelCase};
 use indexmap::IndexMap;
 
-use crate::contract::Contract;
+use crate::contract::{Contract, Contracts};
 use crate::definition::{Choices, Definition, FieldName};
 use crate::type_ref::TypeRef;
 
@@ -21,14 +21,59 @@ const OPTIONAL: [&str; 2] = [
 /// Without it serde reads an absent field as null.
 const NULLABLE: &str = r#"#[serde(deserialize_with = "serde::Deserialize::deserialize")]"#;
 
+/// Each package gets its own copy, so no package is needed only for this.
+const PRESENT: &str = "
+/// Reads an optional field that is there, so `null` is only fine when its type allows it.
+fn present<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    T: serde::Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    T::deserialize(deserializer).map(Some)
+}";
+
 impl Contract {
-    /// `text_search` for the contract `text-search`.
+    /// The `Cargo.toml` of the package.
     #[must_use]
-    pub fn rust_module(&self) -> String {
-        rust_name(self.name.to_snake_case())
+    pub fn rust_manifest(&self, contracts: &Contracts) -> String {
+        let code = self.rust_types();
+        let mut dependencies = String::new();
+        let mut add = |package: &str, source: &str| {
+            // Cargo warns about a dependency that the code does not use.
+            if code.contains(&format!("{}::", crate_of(package))) {
+                dependencies.extend([package, " = ", source, "\n"]);
+            }
+        };
+        for other in self.uses.keys().filter_map(|name| contracts.get(name)) {
+            let (name, version) = (&other.name, &other.version);
+            let source = format!(r#"{{ path = "../{name}", version = "{version}" }}"#);
+            add(&package(name), &source);
+        }
+        add("serde", r#"{ version = "1", features = ["derive"] }"#);
+        add("serde_json", r#""1""#);
+
+        let Contract { name, version, .. } = self;
+        let package = package(name);
+        format!(
+            r#"# Generated from contracts/{name}. Do not edit.
+
+[package]
+name = "{package}"
+version = "{version}"
+description = "The types of the contract {name}"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+{dependencies}
+[lints]
+workspace = true
+"#
+        )
     }
 
-    /// The file of that module.
+    /// The `lib.rs` of the package.
     #[must_use]
     pub fn rust_types(&self) -> String {
         let mut code = vec![
@@ -50,6 +95,9 @@ impl Contract {
         for event in self.events.values() {
             code.push(String::new());
             code.extend(self.rust_struct(&event.data, &event.fields, false));
+        }
+        if code.iter().any(|line| line.contains("crate::present")) {
+            code.push(PRESENT.to_owned());
         }
         code.push(String::new());
         code.join("\n")
@@ -121,7 +169,7 @@ impl Contract {
             "object" => "serde_json::Map<String, serde_json::Value>".to_owned(),
             "any" => "serde_json::Value".to_owned(),
             name => match self.owner_of(name) {
-                Some(owner) => format!("crate::{}::{name}", rust_name(owner.to_snake_case())),
+                Some(owner) => format!("{}::{name}", crate_of(&package(owner))),
                 None => name.to_owned(),
             },
         };
@@ -133,6 +181,15 @@ impl Contract {
         }
         held
     }
+}
+
+fn package(contract: &str) -> String {
+    format!("dizge-contracts-{contract}")
+}
+
+/// Rust code writes the name of a package with `_`.
+fn crate_of(package: &str) -> String {
+    package.replace('-', "_")
 }
 
 fn rust_enum(name: &str, Choices(values): &Choices) -> Vec<String> {

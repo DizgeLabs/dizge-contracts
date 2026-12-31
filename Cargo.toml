@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/*"]
+members = ["crates/generator", "crates/contracts/*"]
 # `cargo run` works even when the generated code does not compile.
 default-members = ["crates/generator"]
 resolver = "3"

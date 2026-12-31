@@ -2,63 +2,57 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 
 use crate::list::{CONTRACTS, HEADER, folder, refusal_of, run};
 
 const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-const FOLDERS: [&str; 2] = ["schemas", "crates/contracts/src"];
 
-/// The text of each file, by its name.
-fn files_in(folder: &str) -> BTreeMap<String, String> {
-    let files = fs::read_dir(folder).expect("the folder exists");
-    files
-        .map(|file| {
-            let path = file.expect("the folder is readable").path();
-            let name = path.file_name().expect("a file has a name");
+/// The text of every file under the folder, by its path.
+fn files_in(folder: &Path) -> BTreeMap<String, String> {
+    let mut files = BTreeMap::new();
+    let mut folders = vec![folder.to_owned()];
+    while let Some(next) = folders.pop() {
+        for entry in fs::read_dir(next).expect("the folder exists") {
+            let path = entry.expect("the folder is readable").path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
             let text = fs::read_to_string(&path).expect("the file is readable");
-            (name.to_string_lossy().into_owned(), text)
-        })
-        .collect()
+            let name = path.strip_prefix(folder).expect("the file is in it");
+            files.insert(name.display().to_string(), text);
+        }
+    }
+    files
 }
 
-/// A repository with every folder that the program writes to, and nothing in them.
+/// A repository with no packages yet.
 fn repository(name: &str) -> String {
     let root = folder(name, &[]);
-    for folder in FOLDERS {
-        fs::create_dir_all(format!("{root}/{folder}")).expect("the folder is writable");
-    }
+    fs::create_dir(format!("{root}/schemas")).expect("the folder is writable");
     root
 }
 
 #[test]
 fn the_generated_files_are_up_to_date() {
-    let written = repository("written");
+    let root = repository("written");
 
-    let output = run(&[CONTRACTS, &written]);
+    let output = run(&[CONTRACTS, &root]);
 
     assert!(output.status.success());
     assert_eq!(output.stdout, b"");
-    for folder in FOLDERS {
-        let mut files = files_in(&format!("{REPOSITORY}/{folder}"));
-        files.remove("lib.rs");
-        assert!(
-            files_in(&format!("{written}/{folder}")) == files,
-            "{folder} is old, run `cargo run -- contracts .`"
-        );
-    }
-}
+    for folder in ["schemas", "crates/contracts"] {
+        let written = files_in(&Path::new(&root).join(folder));
+        let mut files = files_in(&Path::new(REPOSITORY).join(folder));
+        files.retain(|name, _| !name.contains("/tests/"));
 
-#[test]
-fn each_contract_is_a_module_of_the_crate() {
-    let mut files = files_in(&format!("{REPOSITORY}/crates/contracts/src"));
-    let lib = files.remove("lib.rs").expect("the crate has a lib.rs");
-
-    for file in files.keys() {
-        let module = format!("pub mod {};", file.trim_end_matches(".rs"));
-        assert!(
-            lib.contains(&module),
-            "add `{module}` to crates/contracts/src/lib.rs"
-        );
+        let names: Vec<_> = files.keys().collect();
+        assert_eq!(written.keys().collect::<Vec<_>>(), names, "in {folder}");
+        for (name, text) in written {
+            let old = format!("{folder}/{name} is old, run `cargo run -- contracts .`");
+            assert!(files[&name] == text, "{old}");
+        }
     }
 }
 
@@ -71,19 +65,17 @@ fn a_contract_with_a_problem_writes_nothing() {
     let refusal = refusal_of(&[&contracts, &root]);
 
     assert_eq!(refusal, "error: images: Image: there is no type `Pixels`\n");
-    for folder in FOLDERS {
-        assert!(files_in(&format!("{root}/{folder}")).is_empty(), "{folder}");
-    }
+    assert!(files_in(Path::new(&root)).is_empty());
 }
 
 #[test]
-fn a_folder_that_is_missing_is_named() {
-    let contracts = folder("nowhere", &[HEADER]);
+fn a_folder_that_is_not_a_repository_stays_empty() {
+    let root = folder("nowhere", &[]);
+    let contracts = folder("nowhere-contracts", &[HEADER]);
 
-    let refusal = refusal_of(&[&contracts, "missing"]);
+    let refusal = refusal_of(&[&contracts, &root]);
 
-    assert!(
-        refusal.starts_with("error: missing/schemas/images.json: "),
-        "{refusal}"
-    );
+    let expected = format!("error: {root}/schemas/images.json: ");
+    assert!(refusal.starts_with(&expected), "{refusal}");
+    assert!(!Path::new(&root).join("crates").exists());
 }

@@ -43,15 +43,24 @@ fn generate(root: &Path, contracts: &Contracts) -> Result<(), String> {
         let path = root.join(format!("schemas/{}.json", contract.name));
         write_file(&path, &format!("{:#}\n", contract.json_schema()))?;
 
-        let module = contract.rust_module();
-        let path = root.join(format!("crates/contracts/src/{module}.rs"));
-        write_file(&path, &contract.rust_types())?;
+        let package = root.join("crates/contracts").join(&contract.name);
+        let sources = package.join("src");
+        fs::create_dir_all(&sources).map_err(|error| refusal(&sources, &error))?;
+        write_file(&sources.join("lib.rs"), &contract.rust_types())?;
+        write_file(
+            &package.join("Cargo.toml"),
+            &contract.rust_manifest(contracts),
+        )?;
     }
     Ok(())
 }
 
 fn write_file(path: &Path, text: &str) -> Result<(), String> {
-    fs::write(path, text).map_err(|error| format!("error: {}: {error}", path.display()))
+    fs::write(path, text).map_err(|error| refusal(path, &error))
+}
+
+fn refusal(path: &Path, error: &io::Error) -> String {
+    format!("error: {}: {error}", path.display())
 }
 
 fn list(contracts: &Contracts) -> io::Result<()> {

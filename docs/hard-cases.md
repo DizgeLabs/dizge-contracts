@@ -60,7 +60,7 @@ A service that reads an open object and passes it on loses the fields it does no
 
 Names such as `ErrorCode` and `RunStatus` mean different things in different contracts.
 
-**Decision:** each contract is a module of its own. A type is copied nowhere, `use` names it, and
+**Decision:** each contract is a package of its own. A type is copied nowhere, `use` names it, and
 two contracts may not use each other.
 
 ### 8. Endpoints that are not JSON
@@ -69,6 +69,17 @@ The notation cannot declare file uploads, downloads with a content type, or an a
 envelope. Described in prose, no client could be generated for them.
 
 **Decision:** the notation gets a word for each before the first contract that needs it is written.
+
+### 9. Two versions of one contract
+
+Services do not move to a new version on the same day. With one package for all contracts, a service
+could not take a new `images` and keep the old `text-search`.
+
+**Decision, accepted on 2026-12-31:** each package has the version of its contract.
+
+Rust takes the types of two versions as different types, so they do not fit each other. When a
+contract gets a MAJOR version, every contract that uses it needs one too. The packages come from
+crates.io: from two git tags of this repository, even the same version is two packages.
 
 ## What the notation still needs
 
@@ -85,10 +96,12 @@ envelope. Described in prose, no client could be generated for them.
 
 - A union whose branches cannot be told apart
 - Contracts that use each other in a circle
-- A YAML value of the wrong kind: `version: 1.10` is the number 1.1, `true` and `null` are not text
+- A YAML value of the wrong kind: `true` and `null` are not text
+- A version without three numbers, because Cargo needs them
 - Two names that become one in Rust
 - A breaking change since the last release without a MAJOR version. It names the types and whether
   the readers or the service go first
+- A MAJOR version of a contract without one for each contract that uses it
 
 ## Not types
 

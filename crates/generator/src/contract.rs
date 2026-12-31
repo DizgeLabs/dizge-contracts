@@ -1,6 +1,7 @@
 //! One contract, as the files of its folder write it.
 
 use indexmap::IndexMap;
+use semver::Version;
 use serde::Deserialize;
 
 use crate::definition::{Choices, Definition, Definitions, FieldName};
@@ -15,7 +16,7 @@ pub type Contracts = IndexMap<String, Contract>;
 pub struct Contract {
     #[serde(rename = "contract")]
     pub name: String,
-    pub version: String,
+    pub version: Version,
     pub doc: Option<String>,
 
     /// The types it takes from each other contract.

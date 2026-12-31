@@ -1,4 +1,6 @@
-//! The Rust types of a contract, as text. The tests of `crates/contracts` use such types.
+//! The Rust package of a contract, as text.
+
+use dizge_contracts_generator::Contracts;
 
 use crate::check::contract;
 
@@ -14,7 +16,7 @@ fn assert_line(types: &str, line: &str) {
 }
 
 #[test]
-fn a_contract_becomes_a_module() {
+fn a_contract_becomes_a_library() {
     let types = "
 Image:
   doc: One image.
@@ -32,7 +34,6 @@ Filter: { schema: {} }
 ";
     let events = "image.resized: { data: ResizedData, subject: id, fields: { id: uuid } }";
 
-    assert_eq!(contract("big-images", &[]).rust_module(), "big_images");
     assert_eq!(
         rust_types(&[("types", types), ("events", events)]),
         r#"//! Generated from contracts/big-images. Do not edit.
@@ -76,8 +77,70 @@ pub type Filter = serde_json::Value;
 pub struct ResizedData {
     pub id: String,
 }
+
+/// Reads an optional field that is there, so `null` is only fine when its type allows it.
+fn present<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    T: serde::Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    T::deserialize(deserializer).map(Some)
+}
 "#
     );
+}
+
+#[test]
+fn a_package_has_the_version_of_its_contract() {
+    let mut paint = contract("paint", &[]);
+    paint.version = "2.3.4".parse().expect("the version is valid");
+    let images = contract(
+        "big-images",
+        &[
+            ("use", "paint: [Color]"),
+            ("types", "Image: { fields: { color: Color, tags: object } }"),
+        ],
+    );
+    let contracts = Contracts::from([("paint".to_owned(), paint)]);
+
+    assert_eq!(
+        images.rust_manifest(&contracts),
+        r#"# Generated from contracts/big-images. Do not edit.
+
+[package]
+name = "dizge-contracts-big-images"
+version = "1.0.0"
+description = "The types of the contract big-images"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+dizge-contracts-paint = { path = "../paint", version = "2.3.4" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true
+"#
+    );
+}
+
+#[test]
+fn a_package_depends_only_on_what_its_code_uses() {
+    let files = [("use", "paint: [Color]"), ("types", "Id: uuid")];
+    let contracts = Contracts::from([("paint".to_owned(), contract("paint", &[]))]);
+
+    let manifest = contract("images", &files).rust_manifest(&contracts);
+
+    assert!(manifest.contains("[dependencies]\n\n[lints]"), "{manifest}");
+}
+
+#[test]
+fn a_package_without_optional_fields_has_no_helper() {
+    let types = "A: { fields: { b: string | null } }";
+
+    assert!(!rust_types(&[("types", types)]).contains("fn present"));
 }
 
 #[test]
@@ -146,13 +209,13 @@ fn an_object_may_have_no_fields() {
 }
 
 #[test]
-fn a_type_of_another_contract_is_in_its_module() {
-    let uses = "text-search: [Color]\ntype: [Size]";
+fn a_type_of_another_contract_is_in_its_package() {
+    let uses = "text-search: [Color]\npaint: [Size]";
     let types = "A: { fields: { color: Color, sizes: 'Size[]' } }";
     let code = rust_types(&[("use", uses), ("types", types)]);
 
-    assert!(code.contains("pub color: crate::text_search::Color,"));
-    assert!(code.contains("pub sizes: Vec<crate::type_::Size>,"));
+    assert!(code.contains("pub color: dizge_contracts_text_search::Color,"));
+    assert!(code.contains("pub sizes: Vec<dizge_contracts_paint::Size>,"));
 }
 
 #[test]

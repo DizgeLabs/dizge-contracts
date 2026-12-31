@@ -8,7 +8,7 @@ fn a_contract_has_a_name_a_version_and_the_types_it_uses() {
         "contract.yaml",
         "
 contract: images
-version: 1.10
+version: 1.10.0
 doc: Images and their sizes.
 use:
   text-search: [SearchRequest, SortOrder]
@@ -17,23 +17,35 @@ use:
     .expect("the file is valid");
 
     assert_eq!(contract.name, "images");
-    assert_eq!(contract.version, "1.10");
+    assert_eq!(contract.version.to_string(), "1.10.0");
     assert_eq!(contract.doc.as_deref(), Some("Images and their sizes."));
     assert_eq!(contract.uses["text-search"], ["SearchRequest", "SortOrder"]);
 }
 
 #[test]
 fn a_contract_may_use_no_other() {
-    let contract: Contract = from_yaml("contract.yaml", "contract: images\nversion: '1.0'\n")
+    let contract: Contract = from_yaml("contract.yaml", "contract: images\nversion: 1.0.0\n")
         .expect("the file is valid");
 
     assert!(contract.uses.is_empty());
 }
 
 #[test]
+fn a_version_has_three_numbers() {
+    for version in ["1.0", "'1.0'", "v1.0.0", "1"] {
+        let yaml = format!("contract: images\nversion: {version}\n");
+        let refusal = from_yaml::<Contract>("contract.yaml", &yaml)
+            .expect_err("the version is not valid")
+            .to_string();
+
+        assert!(refusal.contains("version: "), "{refusal}");
+    }
+}
+
+#[test]
 fn what_belongs_to_another_file_is_refused_in_contract_yaml() {
     for key in ["types", "operations", "events", "errors", "uses", "name"] {
-        let yaml = format!("contract: images\nversion: '1.0'\n{key}: {{}}\n");
+        let yaml = format!("contract: images\nversion: 1.0.0\n{key}: {{}}\n");
         let refusal = from_yaml::<Contract>("contract.yaml", &yaml)
             .expect_err("the file is not valid")
             .to_string();

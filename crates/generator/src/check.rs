@@ -25,6 +25,15 @@ impl Check<'_> {
             .push(format!("error: {contract}: {place}: {problem}"));
     }
 
+    /// The name is part of the name of a package.
+    fn name(&mut self) {
+        let name = &self.contract.name;
+        let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        if !name.chars().all(allowed) {
+            self.report("contract", "write the name like `text-search`");
+        }
+    }
+
     fn uses(&mut self) {
         for (other, names) in &self.contract.uses {
             let Some(used) = self.contracts.get(other) else {
@@ -176,6 +185,7 @@ pub fn problems_of(contracts: &Contracts) -> Vec<String> {
             contract,
             problems: Vec::new(),
         };
+        check.name();
         check.uses();
         check.circle();
         check.types();
