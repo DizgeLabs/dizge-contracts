@@ -207,6 +207,7 @@ version = "1.0.0"
 description = "The types of the contract big-images"
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]

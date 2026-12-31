@@ -242,6 +242,7 @@ fn a_package_has_the_version_of_its_contract() {
   "name": "dizge-contracts-big-images",
   "version": "2.3.4",
   "description": "The types of the contract big-images",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "exports": {

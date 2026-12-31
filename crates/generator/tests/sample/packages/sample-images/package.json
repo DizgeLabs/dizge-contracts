@@ -1,0 +1,22 @@
+{
+  "//": "Generated from contracts/sample-images. Do not edit.",
+  "name": "dizge-contracts-sample-images",
+  "version": "0.0.1",
+  "description": "The types of the contract sample-images",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "types": "./index.d.ts",
+    "default": "./index.js"
+  },
+  "files": [
+    "index.d.ts",
+    "index.js",
+    "schema.js"
+  ],
+  "dependencies": {
+    "ajv": "^8.21.0",
+    "dizge-contracts-sample-text-search": "workspace:^"
+  }
+}

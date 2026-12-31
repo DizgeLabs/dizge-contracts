@@ -195,16 +195,16 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
 
-  crates/generator/tests/sample/packages/images:
+  crates/generator/tests/sample/packages/sample-images:
     dependencies:
       ajv:
         specifier: ^8.21.0
         version: 8.21.0
-      dizge-contracts-text-search:
+      dizge-contracts-sample-text-search:
         specifier: workspace:^
-        version: link:../text-search
+        version: link:../sample-text-search
 
-  crates/generator/tests/sample/packages/text-search:
+  crates/generator/tests/sample/packages/sample-text-search:
     dependencies:
       ajv:
         specifier: ^8.21.0

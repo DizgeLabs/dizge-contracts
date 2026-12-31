@@ -208,17 +208,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "dizge-contracts-images"
+name = "dizge-contracts-sample-images"
 version = "0.0.1"
 dependencies = [
- "dizge-contracts-text-search",
+ "dizge-contracts-sample-text-search",
  "jsonschema",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "dizge-contracts-text-search"
+name = "dizge-contracts-sample-text-search"
 version = "0.0.1"
 dependencies = [
  "jsonschema",

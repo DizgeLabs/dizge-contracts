@@ -25,6 +25,7 @@ impl Contract {
             "name": package(name),
             "version": self.version.to_string(),
             "description": format!("The types of the contract {name}"),
+            "license": "MIT",
             "private": true,
             "type": "module",
             "exports": { "types": "./index.d.ts", "default": "./index.js" },

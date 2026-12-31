@@ -1,7 +1,0 @@
-contract: images
-version: "0.0.1"
-doc: Made up for the tests. It has every part of the notation.
-languages: [rust, typescript]
-
-use:
-  text-search: [SearchRequest, SearchText]

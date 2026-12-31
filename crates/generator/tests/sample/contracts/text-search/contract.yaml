@@ -1,4 +1,0 @@
-contract: text-search
-version: "0.0.1"
-doc: Made up for the tests. `images` takes its types from here.
-languages: [rust, typescript]
