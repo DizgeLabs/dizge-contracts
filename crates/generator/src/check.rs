@@ -1,6 +1,7 @@
 //! Finds what is spelled well and still wrong, such as a type that does not exist.
 
 mod between;
+mod names;
 mod rules;
 mod union;
 
@@ -34,6 +35,7 @@ impl Check<'_> {
     }
 
     fn uses(&mut self) {
+        let mut seen = HashSet::new();
         for (other, names) in &self.contract.uses {
             let Some(used) = self.contracts.get(other) else {
                 self.report("use", &format!("there is no contract `{other}`"));
@@ -49,6 +51,9 @@ impl Check<'_> {
                 }
                 if self.contract.types.contains_key(name) {
                     self.report("use", &format!("this contract has a type `{name}` too"));
+                }
+                if !seen.insert(name) {
+                    self.report("use", &format!("`{name}` is there already"));
                 }
             }
         }
@@ -242,6 +247,7 @@ pub fn problems_of(contracts: &Contracts) -> Vec<String> {
         check.operations();
         check.events();
         check.errors();
+        check.names();
         problems.extend(check.problems);
     }
     problems

@@ -316,13 +316,13 @@ fn the_subject_of_an_event_is_a_text_that_is_always_there() {
 #[test]
 fn the_name_of_an_operation_is_like_list_images() {
     let operations = "ListImages: { http: GET /a, returns: uuid }\n\
-                      list-images: { http: GET /b, returns: uuid }\n\
+                      list-photos: { http: GET /b, returns: uuid }\n\
                       2dImages: { http: GET /c, returns: uuid }\n\
                       list2dImages: { http: GET /d, returns: uuid }";
 
     assert_eq!(
         problems(&[("operations", operations)]),
-        ["ListImages", "list-images", "2dImages"]
+        ["ListImages", "list-photos", "2dImages"]
             .map(|name| format!("{name}: write the name like `listImages`"))
     );
 }
@@ -359,4 +359,16 @@ fn the_name_of_a_contract_is_part_of_a_package_name() {
         );
     }
     assert_eq!(problems_in(vec![contract("s3-images", &[])]), NONE);
+}
+
+#[test]
+fn a_name_from_two_contracts_is_refused() {
+    let images = contract("images", &[("use", "files: [Id]\nfolders: [Name, Id]")]);
+    let files = contract("files", &[("types", "Id: string")]);
+    let folders = contract("folders", &[("types", "Id: integer\nName: string")]);
+
+    assert_eq!(
+        problems_in(vec![images, files, folders]),
+        ["error: images: use: `Id` is there already"]
+    );
 }

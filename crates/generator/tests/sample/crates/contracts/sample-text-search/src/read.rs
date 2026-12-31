@@ -77,6 +77,20 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Object<D> {
     }
 }
 
+/// Serde also reads the value of an enum from an object, such as `{ "done": null }`. This takes a text.
+macro_rules! text {
+    ($type:ident: $($value:literal => $variant:ident,)+) => {
+        impl<'de> Deserialize<'de> for $type {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                match String::deserialize(deserializer)?.as_str() {
+                    $($value => Ok(Self::$variant),)+
+                    other => Err(D::Error::unknown_variant(other, &[$($value),+])),
+                }
+            }
+        }
+    };
+}
+
 macro_rules! checked {
     ($type:ident $fields:ident) => {
         impl<'de> Deserialize<'de> for $type {
@@ -145,3 +159,9 @@ struct SearchRequest_ {
     pub order: Option<SearchOrder>,
 }
 checked! { SearchRequest SearchRequest_ }
+
+text! {
+    SearchOrder:
+    "newest" => Newest,
+    "oldest" => Oldest,
+}

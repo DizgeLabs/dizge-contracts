@@ -165,6 +165,7 @@ The comment of an operation says what it answers. For `page of ImageDto`,
 | An id or a moment, `uuid` or `timestamp` | `String`, because converting could lose digits of the moment. Convert it where you calculate with it. |
 | `integer`, `number` | `i64`, `f64` |
 | A list | `Vec` |
+| A type in a field of its own type | A `Box`: `Option<Box<ImageVersion>>` |
 | A list of allowed values | An `enum`. Without a name in the contract it is named after its type and field: `ResizeJobStatus`. |
 | A type for unknown fields too, marked `open` | A field `rest` holds them. They are written again with the others. |
 | Any JSON | `serde_json::Value` |

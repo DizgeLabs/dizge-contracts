@@ -51,7 +51,7 @@ pub struct ImageDto {
     pub tags: Option<Tags>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ImageStatus {
     /// Waits for its turn.
     #[serde(rename = "queued")]
@@ -68,7 +68,7 @@ pub enum ImageStatus {
     Failed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ImageError {
     #[serde(rename = "too-large")]
     TooLarge,
@@ -97,7 +97,7 @@ pub struct ImageSize {
     pub colors: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ImageSizeFormat {
     #[serde(rename = "png")]
     Png,
@@ -145,7 +145,7 @@ pub struct OddNames {
     pub image_url: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum OddNamesSelf {
     #[serde(rename = "self")]
     Self_,
@@ -163,7 +163,7 @@ pub struct PreviewRequest {
     pub size: Option<ImageSize>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum PreviewRequestKind {
     #[serde(rename = "photo")]
     Photo,
@@ -274,6 +274,15 @@ pub struct WebAddress {
     pub url: String,
 }
 
+/// An image, and the one it was made from.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ImageVersion {
+    #[serde(rename = "imageId")]
+    pub image_id: String,
+    #[serde(rename = "madeFrom")]
+    pub made_from: Option<Box<ImageVersion>>,
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct RenameImageRequest {
     pub name: ImageName,
@@ -291,7 +300,7 @@ pub struct ResizeJob {
     pub error: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ResizeJobStatus {
     #[serde(rename = "queued")]
     Queued,

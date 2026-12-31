@@ -179,6 +179,12 @@ export interface WebAddress {
     url: string;
 }
 
+/** An image, and the one it was made from. */
+export interface ImageVersion {
+    imageId: string;
+    madeFrom: ImageVersion | null;
+}
+
 export interface RenameImageRequest {
     name: ImageName;
     note?: string | null;
@@ -234,6 +240,7 @@ export function readImagePlace(value: unknown): ImagePlace;
 export function readImageSource(value: unknown): ImageSource;
 export function readUploadedFile(value: unknown): UploadedFile;
 export function readWebAddress(value: unknown): WebAddress;
+export function readImageVersion(value: unknown): ImageVersion;
 export function readRenameImageRequest(value: unknown): RenameImageRequest;
 export function readImageName(value: unknown): ImageName;
 export function readResizeJob(value: unknown): ResizeJob;

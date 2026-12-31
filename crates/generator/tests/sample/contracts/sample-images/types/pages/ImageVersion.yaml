@@ -1,0 +1,5 @@
+ImageVersion:
+  doc: An image, and the one it was made from.
+  fields:
+    imageId: uuid
+    madeFrom: ImageVersion | null

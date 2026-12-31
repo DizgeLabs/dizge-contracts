@@ -77,6 +77,20 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Object<D> {
     }
 }
 
+/// Serde also reads the value of an enum from an object, such as `{ "done": null }`. This takes a text.
+macro_rules! text {
+    ($type:ident: $($value:literal => $variant:ident,)+) => {
+        impl<'de> Deserialize<'de> for $type {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                match String::deserialize(deserializer)?.as_str() {
+                    $($value => Ok(Self::$variant),)+
+                    other => Err(D::Error::unknown_variant(other, &[$($value),+])),
+                }
+            }
+        }
+    };
+}
+
 macro_rules! checked {
     ($type:ident $fields:ident) => {
         impl<'de> Deserialize<'de> for $type {
@@ -200,6 +214,22 @@ struct ImageDto_ {
 }
 checked! { ImageDto ImageDto_ }
 
+text! {
+    ImageStatus:
+    "queued" => Queued,
+    "paused" => Paused,
+    "resizing" => Resizing,
+    "done" => Done,
+    "failed" => Failed,
+}
+
+text! {
+    ImageError:
+    "too-large" => TooLarge,
+    "unreadable" => Unreadable,
+    "timeout" => Timeout,
+}
+
 #[derive(Deserialize)]
 #[serde(remote = "FilterByTag", deny_unknown_fields)]
 struct FilterByTag_ {
@@ -225,6 +255,12 @@ struct ImageSize_ {
     pub colors: Option<Vec<String>>,
 }
 checked! { ImageSize ImageSize_ }
+
+text! {
+    ImageSizeFormat:
+    "png" => Png,
+    "webp" => Webp,
+}
 
 #[derive(Deserialize)]
 #[serde(remote = "ListImagesQuery", deny_unknown_fields)]
@@ -275,6 +311,13 @@ struct OddNames_ {
 }
 checked! { OddNames OddNames_ }
 
+text! {
+    OddNamesSelf:
+    "self" => Self_,
+    "2" => _2,
+    "low-light" => LowLight,
+}
+
 #[derive(Deserialize)]
 #[serde(remote = "PreviewRequest", deny_unknown_fields)]
 struct PreviewRequest_ {
@@ -286,6 +329,14 @@ struct PreviewRequest_ {
     pub size: Option<ImageSize>,
 }
 checked! { PreviewRequest PreviewRequest_ }
+
+text! {
+    PreviewRequestKind:
+    "photo" => Photo,
+    "drawing" => Drawing,
+    "any" => Any,
+    "none" => None,
+}
 
 #[derive(Deserialize)]
 #[serde(remote = "ResizeAttempt", deny_unknown_fields)]
@@ -403,6 +454,18 @@ struct WebAddress_ {
 tagged! { WebAddress WebAddress_ "type" }
 
 #[derive(Deserialize)]
+#[serde(remote = "ImageVersion", deny_unknown_fields)]
+struct ImageVersion_ {
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    #[serde(rename = "imageId")]
+    pub image_id: String,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    #[serde(rename = "madeFrom")]
+    pub made_from: Option<Box<ImageVersion>>,
+}
+checked! { ImageVersion ImageVersion_ }
+
+#[derive(Deserialize)]
 #[serde(remote = "RenameImageRequest", deny_unknown_fields)]
 struct RenameImageRequest_ {
     #[serde(deserialize_with = "Deserialize::deserialize")]
@@ -424,6 +487,13 @@ struct ResizeJob_ {
     pub error: Option<String>,
 }
 checked! { ResizeJob ResizeJob_ }
+
+text! {
+    ResizeJobStatus:
+    "queued" => Queued,
+    "done" => Done,
+    "failed" => Failed,
+}
 
 #[derive(Deserialize)]
 #[serde(remote = "ImageResizedData", deny_unknown_fields)]

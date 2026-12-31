@@ -12,7 +12,7 @@ writes files.
 |---|---|
 | 1. Find the files of each contract and refuse the ones it does not know. | `folder.rs` |
 | 2. Read the YAML into Rust types. A mistake is shown with its line. | `yaml.rs`, `contract.rs`, `definition.rs`, `type_ref.rs`, `operation.rs` |
-| 3. Look for everything that YAML cannot know: a type that does not exist, a limit that makes no sense, a `when` table with a missing row. All problems are reported together. | `check.rs`, `check/`, `base.rs` |
+| 3. Look for everything that YAML cannot know: a type that does not exist, a limit that makes no sense, a `when` table with a missing row, two names that would be one in Rust. All problems are reported together. | `check.rs`, `check/`, `base.rs` |
 | 4. Write the JSON Schema. | `schema.rs` |
 | 5. Write the Rust package. | `rust.rs`, `rust/`, `templates/rust/` |
 | 6. Write the TypeScript package. | `typescript.rs`, `typescript/`, `templates/typescript/` |
@@ -56,7 +56,7 @@ Everything about tests is in a folder `tests`. For the generator that is `crates
 |---|---|
 | `unit/` | One part of the program at a time |
 | `integration/` | The program as a whole, and whether generated files and pages are up to date |
-| `sample/` | Two made-up contracts, and the packages generated from them. The tests in these packages use them as a service would. |
+| `sample/` | Two made-up contracts, and the packages generated from them. The tests in these packages use them as a service would. One of them spoils good JSON in every place and compares the answer of Rust with that of the JSON Schema. |
 | `pages/` | The Rust examples of the pages. They are compiled and run. |
 
 The sample contains every part of the YAML notation. When you add a part, a test asks for it in the
@@ -88,6 +88,10 @@ does not fit. A contract names what it [takes from another](../use-another-contr
 
 **The packages belong on crates.io and npm.** From two git tags of this repository, Cargo would make two
 packages even out of the same version.
+
+**A contract has no test JSON of its own.** The sample shows once that a rule such as `max` is right in
+every language, and then it is right in every contract. Whether 9000 is the right number is for the people
+who write the contract.
 
 **Every pattern has examples, and `\d` is refused.** A wrong pattern would be wrong in every language at
 once. A test also loads every schema in JavaScript, because it cannot read some patterns that Rust can,

@@ -441,3 +441,24 @@ fn the_fields_of_an_event_have_the_same_rules() {
         ["resized.size: `min` is only for a number"]
     );
 }
+
+#[test]
+fn a_schema_that_no_language_can_use_is_refused() {
+    let of = |schema| problems_of_types(&format!("Name: {{ schema: {schema} }}\nTag: string"));
+
+    assert_eq!(of("{ type: string, not: { $ref: '#/$defs/Tag' } }"), NONE);
+    for (schema, place) in [
+        ("{ type: strng }", "/type"),
+        ("{ items: { minLength: -1 } }", "/items/minLength"),
+        ("{ pattern: '(' }", "/pattern"),
+    ] {
+        let problems = of(schema);
+        let expected = format!("Name: `schema` is not valid at `{place}`: ");
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].starts_with(&expected), "{problems:?}");
+    }
+    assert_eq!(
+        of("{ $ref: '#/$defs/Tga' }"),
+        ["Name: `$ref: #/$defs/Tga` leads to no type"]
+    );
+}

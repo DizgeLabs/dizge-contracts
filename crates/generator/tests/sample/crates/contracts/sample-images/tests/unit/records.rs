@@ -4,7 +4,7 @@ use std::fmt::Debug;
 
 use dizge_contracts_sample_images::{
     CreateImageRequest, FilterByTag, Folder, ImageDto, ImageError, ImageResizedData, ImageSize,
-    ImageSizeFormat, ImageStatus, ListImagesQuery, Metadata, OddNames, OddNamesSelf,
+    ImageSizeFormat, ImageStatus, ImageVersion, ListImagesQuery, Metadata, OddNames, OddNamesSelf,
     PreviewRequest, ResizeAttempt, SearchImagesRequest, UpdateImageRequest,
 };
 use dizge_contracts_sample_text_search::{SearchOrder, SearchRequest};
@@ -199,6 +199,27 @@ fn an_object_may_hold_objects_of_its_own_type() {
     let broken = folder("beach", json!([]), json!(["7"]));
     let refusal = refusal_of::<Folder>(&folder("2026", json!([broken]), json!(null)));
     assert!(refusal.starts_with("/imageIds/0: \"7\" "), "{refusal}");
+}
+
+#[test]
+fn an_object_may_be_in_a_field_of_its_own_type() {
+    let first = json!({ "imageId": ID, "madeFrom": null });
+    let read: ImageVersion = read(&json!({ "imageId": ID, "madeFrom": first }));
+
+    let first = read.made_from.expect("the first version");
+    assert_eq!((&*first.image_id, first.made_from), (ID, None));
+
+    let broken = json!({ "imageId": "7", "madeFrom": null });
+    let refusal = refusal_of::<ImageVersion>(&json!({ "imageId": ID, "madeFrom": broken }));
+    assert!(refusal.starts_with("/imageId: \"7\" "), "{refusal}");
+}
+
+#[test]
+fn a_value_of_an_enum_is_only_a_text() {
+    for status in [json!({ "queued": null }), json!(["queued"])] {
+        let refusal = refusal_of::<ImageDto>(&with(image(), &json!({ "status": status })));
+        assert!(refusal.starts_with("invalid type: "), "{refusal}");
+    }
 }
 
 #[test]

@@ -3,7 +3,9 @@
 mod api;
 mod read;
 
-use heck::{ToSnakeCase, ToUpperCamelCase};
+use std::collections::HashSet;
+
+use heck::{ToShoutySnakeCase, ToSnakeCase, ToUpperCamelCase};
 
 use crate::contract::{Contract, Contracts};
 use crate::definition::{Choices, Definition, FieldName, Fields, Tag};
@@ -23,7 +25,7 @@ const REST: [&str; 2] = [
     "pub rest: serde_json::Map<String, serde_json::Value>,",
 ];
 
-/// Serde only writes such a type. `read.rs` reads it.
+/// Serde only writes the types. `read.rs` reads them.
 const DERIVES: &str = "#[derive(Debug, Clone, PartialEq, serde::Serialize)]";
 
 impl Contract {
@@ -65,7 +67,10 @@ impl Contract {
             } else if let Some(choices) = &definition.choices {
                 code.extend(rust_enum(name, choices));
             } else {
-                code.push(format!("pub type {name} = {};", self.rust_type(definition)));
+                code.push(format!(
+                    "pub type {name} = {};",
+                    self.rust_type(definition, None)
+                ));
             }
         }
         for (name, event) in &self.events {
@@ -120,21 +125,21 @@ impl Contract {
 
     /// The name and the type of a field.
     fn rust_field(&self, owner: &str, field: &FieldName, definition: &Definition) -> Vec<String> {
-        let mut held = self.rust_type(definition);
+        let mut held = self.rust_type(definition, Some(owner));
         if definition.choices.is_some() {
             held = enum_name(owner, field);
         }
         if field.optional {
             held = format!("Option<{held}>");
         }
-        let own_name = rust_name(field.name.to_snake_case());
+        let own_name = field_name(&field.name);
         let mut lines = Vec::from_iter(rename(&field.name, &own_name));
         lines.push(format!("pub {own_name}: {held},"));
         lines
     }
 
-    /// What a field or an alias holds. A raw JSON Schema may hold anything.
-    fn rust_type(&self, definition: &Definition) -> String {
+    /// What an alias or a field of `owner` holds. A raw JSON Schema may hold anything.
+    fn rust_type(&self, definition: &Definition, owner: Option<&str>) -> String {
         let Some(TypeRef {
             name,
             list,
@@ -157,11 +162,40 @@ impl Contract {
         };
         if *list {
             held = format!("Vec<{held}>");
+        } else if owner.is_some_and(|owner| self.holds(name, owner)) {
+            held = format!("Box<{held}>");
         }
         if *nullable {
             held = format!("Option<{held}>");
         }
         held
+    }
+
+    /// Whether a value of the type `name` has one of the type `part` in it. Rust needs a `Box` where a
+    /// type holds itself. A list is as good as a box.
+    fn holds(&self, name: &str, part: &str) -> bool {
+        let mut seen = HashSet::new();
+        let mut next = vec![name];
+        while let Some(name) = next.pop() {
+            if name == part {
+                return true;
+            }
+            let Some(definition) = self.types.get(name) else {
+                continue;
+            };
+            if !seen.insert(name) {
+                continue;
+            }
+            next.extend(definition.one_of.iter().flatten().map(String::as_str));
+            let fields = definition.fields.iter().flat_map(|fields| fields.values());
+            let held = fields.chain([definition]);
+            let held = held.filter_map(|definition| definition.type_ref.as_ref());
+            next.extend(
+                held.filter(|held| !held.list)
+                    .map(|held| held.name.as_str()),
+            );
+        }
+        false
     }
 }
 
@@ -182,12 +216,12 @@ pub(crate) fn crate_of(package: &str) -> String {
 fn rust_enum(name: &str, Choices(values): &Choices) -> Vec<String> {
     let mut lines = Vec::new();
     for (value, doc) in values {
-        let variant = rust_name(value.to_upper_camel_case());
+        let variant = variant_name(value);
         lines.extend(docs(doc.as_deref()));
         lines.extend(rename(value, &variant));
         lines.push(format!("{variant},"));
     }
-    let derives = "Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize";
+    let derives = "Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize";
     let mut code = vec![format!("#[derive({derives})]")];
     code.extend(block(&format!("pub enum {name}"), &lines));
     code
@@ -234,6 +268,19 @@ fn docs(doc: Option<&str>) -> Vec<String> {
 /// Tells serde the name in JSON when Rust writes it another way.
 fn rename(name: &str, own_name: &str) -> Option<String> {
     (name != own_name).then(|| format!("#[serde(rename = {name:?})]"))
+}
+
+pub(crate) fn field_name(name: &str) -> String {
+    rust_name(name.to_snake_case())
+}
+
+pub(crate) fn variant_name(value: &str) -> String {
+    rust_name(value.to_upper_camel_case())
+}
+
+/// The constant of an operation.
+pub(crate) fn constant_name(operation: &str) -> String {
+    operation.to_shouty_snake_case()
 }
 
 /// `type` is a word of Rust itself, so a field of that name is `type_`. The value `2` is `_2`.

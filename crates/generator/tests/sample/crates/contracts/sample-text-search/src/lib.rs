@@ -13,7 +13,7 @@ pub struct SearchRequest {
     pub order: Option<SearchOrder>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum SearchOrder {
     #[serde(rename = "newest")]
     Newest,

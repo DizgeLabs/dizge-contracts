@@ -77,7 +77,7 @@ pub struct Image {
 /// Not blank.
 pub type Name = String;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum Format {
     /// Without loss.
     #[serde(rename = "png")]
@@ -235,6 +235,7 @@ Image:
   doc: One image.
   fields: { imageId: uuid, name?: string, format: { enum: [png] } }
 Name: string
+Order: { enum: [asc, '2'] }
 Tags: { open: true, fields: { id: uuid } }
 ";
     let events = "image.resized: { data: ResizedData, subject: id, fields: { id: uuid } }";
@@ -270,6 +271,17 @@ struct Image_ {
     pub format: ImageFormat,
 }
 checked! { Image Image_ }
+
+text! {
+    ImageFormat:
+    "png" => Png,
+}
+
+text! {
+    Order:
+    "asc" => Asc,
+    "2" => _2,
+}
 
 #[derive(Deserialize)]
 #[serde(remote = "Tags")]
@@ -447,4 +459,40 @@ fn an_empty_line_of_a_doc_has_no_space_at_its_end() {
     let types = r#"A: { type: string, doc: "First.\n\nSecond." }"#;
 
     assert!(rust_types(&[("types", types)]).contains("\n/// First.\n///\n/// Second.\n"));
+}
+
+#[test]
+fn a_type_that_holds_itself_is_in_a_box() {
+    assert_line(
+        "Image: { fields: { from: Image | null } }",
+        "pub from: Option<Box<Image>>,",
+    );
+    assert_line(
+        "Image: { fields: { from?: Image | null } }",
+        "pub from: Option<Option<Box<Image>>>,",
+    );
+    for types in [
+        "A: { fields: { b?: B } }\nB: { fields: { a: A } }",
+        "A: { fields: { b?: Other } }\nOther: B\nB: { fields: { a: A } }",
+        "A: { tag: { type: a }, fields: { b?: Either } }\nEither: { oneOf: [B, C] }\n\
+         B: { tag: { type: b }, fields: { a: A } }\nC: { tag: { type: c }, fields: {} }",
+    ] {
+        assert_line(types, "pub a: Box<A>,");
+    }
+}
+
+#[test]
+fn a_type_that_does_not_hold_itself_is_in_no_box() {
+    let types = "Image: { fields: { sizes: 'Size[]', from: 'Image[]', all: Images, by: User } }\n\
+                 Size: { fields: { image: 'Image[] | null' } }\nImages: 'Image[]'\n\
+                 User: { fields: { by: User | null } }";
+    for line in [
+        "pub sizes: Vec<Size>,",
+        "pub from: Vec<Image>,",
+        "pub all: Images,",
+        "pub by: User,",
+        "pub image: Option<Vec<Image>>,",
+    ] {
+        assert_line(types, line);
+    }
 }

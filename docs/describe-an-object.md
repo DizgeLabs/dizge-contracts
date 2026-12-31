@@ -138,7 +138,8 @@ ImageName:
 
 Give the inner object a name and use the name. `fields` inside of `fields` is refused.
 
-An object may also contain itself through a list, such as a folder with folders:
+An object may also contain itself. A folder has a list of folders, and an image can be made from another
+image, which was made from another one:
 
 ```yaml
 Folder:
@@ -148,6 +149,17 @@ Folder:
     folders: Folder[]
     imageIds: uuid[] | null
 ```
+
+```yaml
+ImageVersion:
+  doc: An image, and the one it was made from.
+  fields:
+    imageId: uuid
+    madeFrom: ImageVersion | null
+```
+
+Outside of a list, such a field needs `| null` or a `?`. Otherwise there is no last image, and no JSON
+could ever be complete.
 
 ## Objects with unknown fields
 
@@ -193,6 +205,9 @@ ImageFilter:
 
 The JSON is checked as always, but the generated type is only "any JSON". So look for another way first,
 most often [one of several types](one-of-several-types.md).
+
+The program refuses a schema that is not valid, such as `type: strng`. But it does not notice a misspelled
+key: JSON Schema ignores keys that it does not know, so `minLenght` checks nothing.
 
 ---
 

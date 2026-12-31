@@ -94,6 +94,8 @@ It names the contract and the place, and usually what to write instead. The comm
 | ``another file already has a type `ImageName` `` | Keep one of the two. All files of a contract share their names. |
 | ``unexpected end of input while parsing minor version number`` | Write the version with three numbers and in quotes: `"0.0.1"`. |
 | ``write `fields`, `oneOf` and `schema` in a type with a name`` | [Give the inner object a name](describe-an-object.md#an-object-inside-an-object). |
+| `` `imageId` and `image_id` are both `image_id` in Rust `` | Choose names that differ in more than capital letters, `-` and `_`. |
+| `` the Rust package has a `Value` of its own `` | Give the type a longer name, such as `ImageValue`. |
 | `` `too-large` is missing; without a rule it is `too-large: {}` `` | [Every value needs a row in `when`](rules-between-fields.md). |
 
 ---

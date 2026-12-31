@@ -1,8 +1,6 @@
 //! The parts of `lib.rs` that come from `operations.yaml`, `events.yaml` and `errors.yaml`.
 
-use heck::{ToShoutySnakeCase, ToSnakeCase};
-
-use super::{block, constant, docs, rust_name};
+use super::{block, constant, constant_name, docs, field_name};
 use crate::contract::{Contract, Event};
 use crate::definition::Choices;
 use crate::operation::Http;
@@ -15,7 +13,7 @@ impl Contract {
         let mut constants = Vec::new();
         for (name, operation) in &self.operations {
             let Http { method, path } = &operation.http;
-            let name = name.to_shouty_snake_case();
+            let name = constant_name(name);
             let start = format!("pub const {name}: Operation = Operation");
             let fields = [format!("method: \"{method}\","), format!("path: {path:?},")];
             constants.push(String::new());
@@ -47,7 +45,7 @@ pub(super) fn event(name: &str, event: &Event) -> Vec<String> {
         format!("pub const TYPE: &'static str = {name:?};"),
     ];
     if let Some(subject) = &event.subject {
-        let subject = rust_name(subject.to_snake_case());
+        let subject = field_name(subject);
         lines.extend([
             String::new(),
             "/// What the event is about.".to_owned(),

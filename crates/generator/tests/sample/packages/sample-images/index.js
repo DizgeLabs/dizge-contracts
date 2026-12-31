@@ -63,6 +63,7 @@ export const readImagePlace = reader("ImagePlace");
 export const readImageSource = reader("ImageSource");
 export const readUploadedFile = reader("UploadedFile");
 export const readWebAddress = reader("WebAddress");
+export const readImageVersion = reader("ImageVersion");
 export const readRenameImageRequest = reader("RenameImageRequest");
 export const readImageName = reader("ImageName");
 export const readResizeJob = reader("ResizeJob");

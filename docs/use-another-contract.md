@@ -29,7 +29,8 @@ What to know:
   does not exist.
 - **Two contracts cannot use each other**, also not through a third one. Move the types they share into a
   contract of their own.
-- **Names have to differ.** You cannot use a type `SearchRequest` and describe one with that name.
+- **Names have to differ.** You cannot use a type `SearchRequest` and describe one with that name, or take
+  two types of one name from two contracts.
 - **A new version of `text-search` means a new version of `images`.**
   [Change a contract](change-a-contract.md#raise-the-version) says why.
 

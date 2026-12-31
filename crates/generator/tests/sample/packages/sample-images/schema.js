@@ -1176,6 +1176,29 @@ export default {
       ],
       "additionalProperties": false
     },
+    "ImageVersion": {
+      "type": "object",
+      "properties": {
+        "imageId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "madeFrom": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "$ref": "#/$defs/ImageVersion"
+          }
+        }
+      },
+      "required": [
+        "imageId",
+        "madeFrom"
+      ],
+      "additionalProperties": false,
+      "description": "An image, and the one it was made from."
+    },
     "RenameImageRequest": {
       "type": "object",
       "properties": {

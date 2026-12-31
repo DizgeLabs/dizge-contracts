@@ -11,6 +11,7 @@ import {
   type ImageResizedData,
   type ImageSize,
   type ImageStatus,
+  type ImageVersion,
   type ListImagesQuery,
   type Metadata,
   type OddNames,
@@ -26,6 +27,7 @@ import {
   readImageResizedData,
   readImageSize,
   readImageStatus,
+  readImageVersion,
   readListImagesQuery,
   readMetadata,
   readOddNames,
@@ -218,4 +220,14 @@ test("a name that is no plain word is written with quotes", () => {
   assert.equal(read["2x"], true);
   assert.equal(read["x-image.id"], ID);
   assertRead<OddNames>(readOddNames, { ...names, self: "low-light" });
+});
+
+test("an object may be in a field of its own type", () => {
+  const first: ImageVersion = { imageId: ID, madeFrom: null };
+  const second: ImageVersion = { imageId: ID, madeFrom: first };
+
+  assertRead(readImageVersion, second);
+  const broken = { imageId: ID, madeFrom: { ...first, imageId: "7" } };
+  const [problem] = problemsOf(readImageVersion, broken);
+  assert.match(problem ?? "", /^\/madeFrom\/imageId: must match pattern/);
 });

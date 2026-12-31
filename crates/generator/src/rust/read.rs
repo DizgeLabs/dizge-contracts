@@ -2,9 +2,9 @@
 
 use std::slice;
 
-use super::{REST, block, crate_of, package};
+use super::{REST, block, crate_of, enum_name, package, variant_name};
 use crate::contract::Contract;
-use crate::definition::{Fields, Tag};
+use crate::definition::{Choices, Fields, Tag};
 
 /// The part that is the same in every package.
 const START: &str = include_str!("../../templates/rust/read.rs");
@@ -42,6 +42,8 @@ impl Contract {
                 code.extend(self.reader(name, tag, fields, definition.open));
             } else if let Some(names) = &definition.one_of {
                 code.extend(self.union_reader(name, names));
+            } else if let Some(choices) = &definition.choices {
+                code.extend(enum_reader(name, choices));
             }
         }
         for event in self.events.values() {
@@ -54,6 +56,7 @@ impl Contract {
     }
 
     /// A second struct with the same fields. Serde fills it, but gives the first one back.
+    /// Ends with a reader for each field that writes its own values.
     fn reader(&self, name: &str, tag: Option<&Tag>, fields: &Fields, open: bool) -> Vec<String> {
         let mut lines = Vec::new();
         for (field, definition) in fields {
@@ -75,6 +78,11 @@ impl Contract {
             Some(tag) => format!("tagged! {{ {name} {name}_ {:?} }}", tag.field),
             None => format!("checked! {{ {name} {name}_ }}"),
         });
+        for (field, definition) in fields {
+            if let Some(choices) = &definition.choices {
+                code.extend(enum_reader(&enum_name(name, field), choices));
+            }
+        }
         code
     }
 
@@ -98,4 +106,15 @@ impl Contract {
         code.extend(block("one_of!", &lines));
         code
     }
+}
+
+/// Says for each value which variant it is.
+fn enum_reader(name: &str, Choices(values): &Choices) -> Vec<String> {
+    let mut lines = vec![format!("{name}:")];
+    for value in values.keys() {
+        lines.push(format!("{value:?} => {},", variant_name(value)));
+    }
+    let mut code = vec![String::new()];
+    code.extend(block("text!", &lines));
+    code
 }

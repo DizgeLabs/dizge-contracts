@@ -1,7 +1,7 @@
 //! The rules of one type or field: which keys go together, and what they may say.
 
 use regex::Regex;
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 use super::Check;
 use crate::base::base_of;
@@ -52,7 +52,11 @@ impl Check<'_> {
             self.at_most_one(place, definition, fields);
         }
         if let Some(schema) = &definition.schema {
+            let before = self.problems.len();
             self.schema(place, schema);
+            if self.problems.len() == before {
+                self.usable(place, schema);
+            }
         }
         if let Some(Choices(values)) = &definition.choices
             && values.is_empty()
@@ -183,6 +187,21 @@ impl Check<'_> {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Prepares the schema as the packages do when they read their first JSON.
+    fn usable(&mut self, place: &str, schema: &Value) {
+        let types = self.contract.types.keys();
+        let types: Map<_, _> = types.map(|name| (name.clone(), json!(true))).collect();
+        let whole = json!({ "$defs": types, "allOf": [schema] });
+        if let Err(error) = jsonschema::validator_for(&whole) {
+            let within = error.instance_path().to_string();
+            let within = within.strip_prefix("/allOf/0").unwrap_or(&within);
+            self.report(
+                place,
+                &format!("`schema` is not valid at `{within}`: {error}"),
+            );
         }
     }
 
