@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Generated from contracts/lib. Do not edit.",
+  "$defs": {
+    "CheckReport": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "scope": {
+          "$ref": "#/$defs/HealthScope"
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Whether the service needs what is checked."
+        },
+        "status": {
+          "$ref": "#/$defs/HealthStatus"
+        },
+        "description": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "type": "string"
+          },
+          "description": "For people. It has no addresses and no secrets."
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "data": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "type": "object"
+          },
+          "description": "Numbers of the check, such as how many messages wait."
+        }
+      },
+      "required": [
+        "name",
+        "scope",
+        "required",
+        "status",
+        "description",
+        "durationMs",
+        "data"
+      ],
+      "additionalProperties": false,
+      "description": "What one check found, such as the one of the database."
+    },
+    "HealthScope": {
+      "enum": [
+        "process",
+        "instance",
+        "shared"
+      ],
+      "description": "What to do when the check is unhealthy."
+    },
+    "HealthReport": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/HealthStatus",
+          "description": "The worst status of the checks. A check that is not required makes it `degraded` at most."
+        },
+        "service": {
+          "type": "string",
+          "description": "The name of the service.",
+          "allOf": [
+            {
+              "pattern": "[^\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"
+            }
+          ]
+        },
+        "version": {
+          "type": "string",
+          "description": "The version that runs.",
+          "allOf": [
+            {
+              "pattern": "[^\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"
+            }
+          ]
+        },
+        "commit": {
+          "if": {
+            "type": "null"
+          },
+          "else": {
+            "type": "string"
+          },
+          "description": "What the service was built from. Null when that is not known."
+        },
+        "environment": {
+          "enum": [
+            "development",
+            "test",
+            "staging",
+            "production"
+          ]
+        },
+        "instanceId": {
+          "type": "string",
+          "description": "Which copy of the service answers.",
+          "allOf": [
+            {
+              "pattern": "[^\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"
+            }
+          ]
+        },
+        "timestamp": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+          "description": "When it answers."
+        },
+        "totalDurationMs": {
+          "type": "integer",
+          "description": "How long the answer took. The checks run at the same time, so it is not the sum of theirs.",
+          "minimum": 0
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CheckReport"
+          },
+          "description": "Empty for a service without checks."
+        }
+      },
+      "required": [
+        "status",
+        "service",
+        "version",
+        "commit",
+        "environment",
+        "instanceId",
+        "timestamp",
+        "totalDurationMs",
+        "checks"
+      ],
+      "additionalProperties": false,
+      "description": "The answer of `/health`."
+    },
+    "HealthStatus": {
+      "enum": [
+        "healthy",
+        "degraded",
+        "unhealthy"
+      ]
+    }
+  }
+}
