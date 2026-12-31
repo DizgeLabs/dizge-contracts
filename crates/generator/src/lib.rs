@@ -9,10 +9,11 @@ mod operation;
 mod rust;
 mod schema;
 mod type_ref;
+mod typescript;
 mod yaml;
 
 pub use check::problems_of;
-pub use contract::{Contract, Contracts, Errors, Event, Events};
+pub use contract::{Contract, Contracts, Errors, Event, Events, Language};
 pub use definition::{Choices, Definition, Definitions, FieldName, Values, When};
 pub use folder::{InvalidFolder, read_contracts};
 pub use operation::{

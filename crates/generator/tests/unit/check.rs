@@ -1,10 +1,11 @@
 //! The mistakes that `problems_of` finds in contracts that are spelled well.
 
-use dizge_contracts_generator::{Contract, Contracts, from_yaml, problems_of};
+use dizge_contracts_generator::Language::{Rust, TypeScript};
+use dizge_contracts_generator::{Contract, Contracts, Language, from_yaml, problems_of};
 
 /// Each file is `(name, yaml)`. `types` stands for the whole folder.
 pub fn contract(name: &str, files: &[(&str, &str)]) -> Contract {
-    let header = format!("contract: {name}\nversion: 1.0.0\n");
+    let header = format!("contract: {name}\nversion: 1.0.0\nlanguages: [rust]\n");
     let mut contract: Contract = from_yaml("contract.yaml", &header).expect("the header is valid");
     for (file, yaml) in files {
         let read = match *file {
@@ -182,6 +183,29 @@ fn contracts_may_not_use_each_other_in_a_circle() {
             "error: middle: use: the contracts use each other in a circle",
             "error: last: use: the contracts use each other in a circle",
         ]
+    );
+}
+
+#[test]
+fn a_contract_uses_only_contracts_that_have_its_languages() {
+    let problems = |of_images: &[Language], of_paint: &[Language]| {
+        let mut images = contract("images", &[("use", "paint: []")]);
+        let mut paint = contract("paint", &[]);
+        images.languages = of_images.iter().copied().collect();
+        paint.languages = of_paint.iter().copied().collect();
+        problems_in(vec![images, paint])
+    };
+    let both = [Rust, TypeScript];
+
+    assert_eq!(problems(&both, &both), NONE);
+    assert_eq!(problems(&[Rust], &both), NONE);
+    assert_eq!(
+        problems(&both, &[Rust]),
+        ["error: images: use: `paint` needs `typescript` in its `languages` too"]
+    );
+    assert_eq!(
+        problems(&[Rust], &[TypeScript]),
+        ["error: images: use: `paint` needs `rust` in its `languages` too"]
     );
 }
 

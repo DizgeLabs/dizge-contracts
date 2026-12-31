@@ -5,7 +5,10 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 pub const CONTRACTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts");
-pub const HEADER: (&str, &str) = ("images/contract.yaml", "contract: images\nversion: 1.0.0\n");
+pub const HEADER: (&str, &str) = (
+    "images/contract.yaml",
+    "contract: images\nversion: 1.0.0\nlanguages: [rust]\n",
+);
 
 pub fn run(arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_dizge-contracts-generator"))
@@ -52,7 +55,7 @@ fn contracts_are_listed_with_all_their_parts() {
         &[
             (
                 "text-search/contract.yaml",
-                "contract: text-search\nversion: 2.1.0\n",
+                "contract: text-search\nversion: 2.1.0\nlanguages: [rust]\n",
             ),
             (
                 "text-search/types/shared.yaml",
@@ -60,7 +63,7 @@ fn contracts_are_listed_with_all_their_parts() {
             ),
             (
                 "images/contract.yaml",
-                "contract: images\nversion: 1.0.0\nuse: { text-search: [Query, Sort] }\n",
+                "contract: images\nversion: 1.0.0\nlanguages: [rust]\nuse: { text-search: [Query, Sort] }\n",
             ),
             (
                 "images/types/ImageDto.yaml",

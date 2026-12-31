@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::{env, fs};
 
 use dizge_contracts_generator::{
-    Choices, Contract, Contracts, Definition, problems_of, read_contracts,
+    Choices, Contract, Contracts, Definition, Language, problems_of, read_contracts,
 };
 
 fn main() -> ExitCode {
@@ -44,18 +44,47 @@ fn generate(root: &Path, contracts: &Contracts) -> Result<(), String> {
         let schema = format!("{:#}\n", contract.json_schema());
         write_file(&path, &schema)?;
 
-        let package = root.join("crates/contracts").join(&contract.name);
-        let sources = package.join("src");
-        fs::create_dir_all(&sources).map_err(|error| refusal(&sources, &error))?;
-        write_file(&sources.join("lib.rs"), &contract.rust_types())?;
-        write_file(&sources.join("read.rs"), &contract.rust_reader())?;
-        write_file(&sources.join("schema.json"), &schema)?;
-        write_file(
-            &package.join("Cargo.toml"),
-            &contract.rust_manifest(contracts),
-        )?;
+        for language in &contract.languages {
+            match language {
+                Language::Rust => write_rust(root, contract, contracts, &schema)?,
+                Language::TypeScript => write_typescript(root, contract, &schema)?,
+            }
+        }
     }
     Ok(())
+}
+
+fn write_rust(
+    root: &Path,
+    contract: &Contract,
+    contracts: &Contracts,
+    schema: &str,
+) -> Result<(), String> {
+    let package = root.join("crates/contracts").join(&contract.name);
+    let sources = package.join("src");
+    fs::create_dir_all(&sources).map_err(|error| refusal(&sources, &error))?;
+    write_file(&sources.join("lib.rs"), &contract.rust_types())?;
+    write_file(&sources.join("read.rs"), &contract.rust_reader())?;
+    write_file(&sources.join("schema.json"), schema)?;
+    write_file(
+        &package.join("Cargo.toml"),
+        &contract.rust_manifest(contracts),
+    )
+}
+
+fn write_typescript(root: &Path, contract: &Contract, schema: &str) -> Result<(), String> {
+    let package = root.join("packages").join(&contract.name);
+    fs::create_dir_all(&package).map_err(|error| refusal(&package, &error))?;
+    write_file(
+        &package.join("package.json"),
+        &contract.typescript_manifest(),
+    )?;
+    write_file(&package.join("index.d.ts"), &contract.typescript_types())?;
+    write_file(&package.join("index.js"), &contract.typescript_reader())?;
+    write_file(
+        &package.join("schema.js"),
+        &format!("export default {schema}"),
+    )
 }
 
 fn write_file(path: &Path, text: &str) -> Result<(), String> {

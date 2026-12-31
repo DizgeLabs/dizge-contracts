@@ -1,3 +1,4 @@
 schemas/** linguist-generated
 crates/contracts/*/Cargo.toml linguist-generated
 crates/contracts/*/src/** linguist-generated
+packages/*/* linguist-generated

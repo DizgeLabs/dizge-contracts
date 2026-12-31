@@ -8,3 +8,4 @@ mod rules;
 mod rust;
 mod schema;
 mod type_ref;
+mod typescript;

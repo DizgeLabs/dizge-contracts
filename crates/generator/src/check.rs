@@ -40,6 +40,10 @@ impl Check<'_> {
                 self.report("use", &format!("there is no contract `{other}`"));
                 continue;
             };
+            for language in self.contract.languages.difference(&used.languages) {
+                let problem = format!("`{other}` needs `{language}` in its `languages` too");
+                self.report("use", &problem);
+            }
             for name in names {
                 if !used.types.contains_key(name) {
                     self.report("use", &format!("`{other}` has no type `{name}`"));

@@ -4,14 +4,15 @@ The shapes dizge services exchange: HTTP bodies, operations, events and error co
 YAML, the wire is JSON.
 
 **Status:** there is no contract yet, they are added one by one. The generator checks the contracts
-and generates their JSON Schemas and Rust types. TypeScript comes next.
-[docs/hard-cases.md](docs/hard-cases.md) lists what the tool has to get right.
+and generates their JSON Schemas and their types in Rust and TypeScript. Operations, events and
+error codes come next. [docs/hard-cases.md](docs/hard-cases.md) lists what the tool has to get
+right.
 
 ## Layout
 
 ```
 contracts/images/
-  contract.yaml              name, version and the types it uses from other contracts
+  contract.yaml              name, version, languages and the types it uses
   operations.yaml            the HTTP API
   events.yaml
   errors.yaml
@@ -120,6 +121,15 @@ the field that says what the event is about.
 
 `errors.yaml` lists the error codes under their HTTP status, written like the values of an `enum`.
 
+## Languages
+
+`contract.yaml` names the languages that get a package of the contract. A contract that it uses needs
+the same ones.
+
+```yaml
+languages: [rust, typescript]
+```
+
 ## JSON Schema
 
 `schemas/` has a JSON Schema for each contract, and each package has a copy of its own. It checks
@@ -131,9 +141,9 @@ Each type is under `$defs`. A type of another contract stays in the file of that
 
 ## Rust
 
-`crates/contracts` has a package for each contract, such as `dizge-contracts-images`. A service
-takes only the packages it needs: `use dizge_contracts_images::ImageDto;`. The packages are
-generated too, except their `tests/`.
+`crates/contracts` has a package for each contract with `rust` in its `languages`, such as
+`dizge-contracts-images`. A service takes only the packages it needs:
+`use dizge_contracts_images::ImageDto;`. The packages are generated too, except their `tests/`.
 
 A package has the `version` of its `contract.yaml`, so that has three numbers.
 
@@ -148,6 +158,19 @@ A package has the `version` of its `contract.yaml`, so that has three numbers.
 - An `enum` written in a field is named after both, such as `ImageDtoFormat`.
 - A word that Rust keeps for itself ends with `_`: `type` is `type_`.
 
+## TypeScript
+
+`packages` has a package for each contract with `typescript` in its `languages`, named and versioned
+like the Rust ones. They are published as they are in git, so there is nothing to build. They are
+generated too, except their `tests/`.
+
+- `JSON.parse` checks nothing, so each type has a function for that:
+  `readImageDto(JSON.parse(text))` returns an `ImageDto`, or throws an error that names every
+  problem.
+- `uuid` and `timestamp` are a `string`. `new Date()` would drop digits of a timestamp.
+- An `enum` is a union of its values. One in a field is named after both, such as `ImageDtoFormat`.
+- `schemas` has the JSON Schemas, by file name.
+
 ## Development
 
 ```bash
@@ -155,6 +178,8 @@ cargo run -- contracts     # check the contracts and list what they hold
 cargo run -- contracts .   # check them and generate every file again
 task check                 # before a push
 task test                  # every test
+task typescript            # check and test the TypeScript packages
+pnpm install               # after a contract is added, or uses another one
 ```
 
 The generator is in `crates/generator`. Cargo reads every `Cargo.toml` before it runs, so a broken

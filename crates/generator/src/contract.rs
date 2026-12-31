@@ -1,5 +1,8 @@
 //! One contract, as the files of its folder write it.
 
+use std::collections::BTreeSet;
+use std::fmt;
+
 use indexmap::IndexMap;
 use semver::Version;
 use serde::Deserialize;
@@ -18,6 +21,9 @@ pub struct Contract {
     pub name: String,
     pub version: Version,
     pub doc: Option<String>,
+
+    /// Each of them gets a package.
+    pub languages: BTreeSet<Language>,
 
     /// The types it takes from each other contract.
     #[serde(default, rename = "use")]
@@ -39,6 +45,23 @@ impl Contract {
         let mut uses = self.uses.iter();
         let (owner, _) = uses.find(|(_, names)| names.iter().any(|used| used == name))?;
         Some(owner)
+    }
+}
+
+/// A language that the generator writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    Rust,
+    TypeScript,
+}
+
+impl fmt::Display for Language {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Rust => "rust",
+            Self::TypeScript => "typescript",
+        })
     }
 }
 

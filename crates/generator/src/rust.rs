@@ -163,16 +163,16 @@ workspace = true
 }
 
 /// The enum of a field that writes its own values.
-fn enum_name(owner: &str, field: &FieldName) -> String {
+pub(crate) fn enum_name(owner: &str, field: &FieldName) -> String {
     format!("{owner}{}", field.name.to_upper_camel_case())
 }
 
-fn package(contract: &str) -> String {
+pub(crate) fn package(contract: &str) -> String {
     format!("dizge-contracts-{contract}")
 }
 
 /// Rust code writes the name of a package with `_`.
-fn crate_of(package: &str) -> String {
+pub(crate) fn crate_of(package: &str) -> String {
     package.replace('-', "_")
 }
 
@@ -190,7 +190,7 @@ fn rust_enum(name: &str, Choices(values): &Choices) -> Vec<String> {
     code
 }
 
-fn block(start: &str, lines: &[String]) -> Vec<String> {
+pub(crate) fn block(start: &str, lines: &[String]) -> Vec<String> {
     if lines.is_empty() {
         return vec![format!("{start} {{}}")];
     }

@@ -8,15 +8,22 @@ use crate::list::{CONTRACTS, HEADER, folder, refusal_of, run};
 
 const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
-/// The text of every file under the folder, by its path.
+/// The text of every file under the folder, by its path. The folder of a language that no contract
+/// names does not exist.
 fn files_in(folder: &Path) -> BTreeMap<String, String> {
     let mut files = BTreeMap::new();
-    let mut folders = vec![folder.to_owned()];
+    let mut folders = Vec::new();
+    if folder.exists() {
+        folders.push(folder.to_owned());
+    }
     while let Some(next) = folders.pop() {
         for entry in fs::read_dir(next).expect("the folder exists") {
             let path = entry.expect("the folder is readable").path();
             if path.is_dir() {
-                folders.push(path);
+                // pnpm puts links to other packages there.
+                if !path.ends_with("node_modules") {
+                    folders.push(path);
+                }
                 continue;
             }
             let text = fs::read_to_string(&path).expect("the file is readable");
@@ -42,7 +49,7 @@ fn the_generated_files_are_up_to_date() {
 
     assert!(output.status.success());
     assert_eq!(output.stdout, b"");
-    for folder in ["schemas", "crates/contracts"] {
+    for folder in ["schemas", "crates/contracts", "packages"] {
         let written = files_in(&Path::new(&root).join(folder));
         let mut files = files_in(&Path::new(REPOSITORY).join(folder));
         files.retain(|name, _| !name.contains("/tests/"));
@@ -78,4 +85,27 @@ fn a_folder_that_is_not_a_repository_stays_empty() {
     let expected = format!("error: {root}/schemas/images.json: ");
     assert!(refusal.starts_with(&expected), "{refusal}");
     assert!(!Path::new(&root).join("crates").exists());
+}
+
+#[test]
+fn a_contract_has_a_package_for_each_of_its_languages() {
+    let packages = [
+        "crates/contracts/images/Cargo.toml",
+        "packages/images/package.json",
+    ];
+    for (languages, expected) in [
+        ("rust", [true, false]),
+        ("typescript", [false, true]),
+        ("rust, typescript", [true, true]),
+    ] {
+        let root = repository("languages");
+        let header = format!("contract: images\nversion: 1.0.0\nlanguages: [{languages}]\n");
+        let contracts = folder("languages-contracts", &[("images/contract.yaml", &header)]);
+
+        let output = run(&[&contracts, &root]);
+
+        assert!(output.status.success());
+        let written = packages.map(|file| Path::new(&root).join(file).exists());
+        assert_eq!(written, expected, "{languages}");
+    }
 }

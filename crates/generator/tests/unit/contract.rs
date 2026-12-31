@@ -1,6 +1,6 @@
 //! What `contract.yaml`, `events.yaml` and `errors.yaml` say.
 
-use dizge_contracts_generator::{Choices, Contract, Errors, Events, from_yaml};
+use dizge_contracts_generator::{Choices, Contract, Errors, Events, Language, from_yaml};
 
 #[test]
 fn a_contract_has_a_name_a_version_and_the_types_it_uses() {
@@ -9,6 +9,7 @@ fn a_contract_has_a_name_a_version_and_the_types_it_uses() {
         "
 contract: images
 version: 1.10.0
+languages: [rust]
 doc: Images and their sizes.
 use:
   text-search: [SearchRequest, SortOrder]
@@ -24,16 +25,34 @@ use:
 
 #[test]
 fn a_contract_may_use_no_other() {
-    let contract: Contract = from_yaml("contract.yaml", "contract: images\nversion: 1.0.0\n")
-        .expect("the file is valid");
+    let contract: Contract = from_yaml(
+        "contract.yaml",
+        "contract: images\nversion: 1.0.0\nlanguages: [rust]\n",
+    )
+    .expect("the file is valid");
 
     assert!(contract.uses.is_empty());
 }
 
 #[test]
+fn a_contract_names_its_languages() {
+    let read = |languages: &str| {
+        let yaml = format!("contract: images\nversion: 1.0.0\n{languages}");
+        from_yaml::<Contract>("contract.yaml", &yaml)
+    };
+    let refusal = |languages: &str| read(languages).expect_err("it is not valid").to_string();
+
+    let contract = read("languages: [typescript, rust]").expect("the file is valid");
+    let languages: Vec<_> = contract.languages.iter().map(Language::to_string).collect();
+    assert_eq!(languages, ["rust", "typescript"]);
+    assert!(refusal("").contains("missing field `languages`"));
+    assert!(refusal("languages: [python]").contains("unknown variant `python`"));
+}
+
+#[test]
 fn a_version_has_three_numbers() {
     for version in ["1.0", "'1.0'", "v1.0.0", "1"] {
-        let yaml = format!("contract: images\nversion: {version}\n");
+        let yaml = format!("contract: images\nversion: {version}\nlanguages: [rust]\n");
         let refusal = from_yaml::<Contract>("contract.yaml", &yaml)
             .expect_err("the version is not valid")
             .to_string();
@@ -45,7 +64,7 @@ fn a_version_has_three_numbers() {
 #[test]
 fn what_belongs_to_another_file_is_refused_in_contract_yaml() {
     for key in ["types", "operations", "events", "errors", "uses", "name"] {
-        let yaml = format!("contract: images\nversion: 1.0.0\n{key}: {{}}\n");
+        let yaml = format!("contract: images\nversion: 1.0.0\nlanguages: [rust]\n{key}: {{}}\n");
         let refusal = from_yaml::<Contract>("contract.yaml", &yaml)
             .expect_err("the file is not valid")
             .to_string();
