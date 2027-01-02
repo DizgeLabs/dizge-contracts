@@ -2,7 +2,7 @@
 
 [package]
 name = "dizge-contracts-lib"
-version = "0.0.3"
+version = "0.0.4"
 description = "The JSON that all services of dizge have in common, such as the report of their health."
 edition.workspace = true
 rust-version.workspace = true

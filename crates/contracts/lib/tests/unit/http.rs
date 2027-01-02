@@ -1,6 +1,8 @@
 //! What a service answers when it refuses a request.
 
-use dizge_contracts_lib::{ErrorResponse, FieldError, RuleCode, ValidationFailure, errors};
+use dizge_contracts_lib::{
+    ErrorResponse, FieldError, RuleCode, ValidationFailure, errors, headers,
+};
 use serde_json::{Map, Value, json};
 
 fn example() -> Value {
@@ -141,23 +143,34 @@ fn a_validation_failure_follows_the_same_rules() {
 #[test]
 fn each_code_has_its_status() {
     let codes = [
+        errors::UNAUTHENTICATED,
+        errors::FORBIDDEN,
         errors::NOT_FOUND,
         errors::METHOD_NOT_ALLOWED,
         errors::BODY_TOO_LARGE,
         errors::UNSUPPORTED_MEDIA_TYPE,
         errors::VALIDATION_ERROR,
         errors::INTERNAL_ERROR,
+        errors::UNAVAILABLE,
     ];
 
     assert_eq!(
         codes.map(|error| (error.status, error.code)),
         [
+            (401, "UNAUTHENTICATED"),
+            (403, "FORBIDDEN"),
             (404, "NOT_FOUND"),
             (405, "METHOD_NOT_ALLOWED"),
             (413, "BODY_TOO_LARGE"),
             (415, "UNSUPPORTED_MEDIA_TYPE"),
             (422, "VALIDATION_ERROR"),
             (500, "INTERNAL_ERROR"),
+            (503, "UNAVAILABLE"),
         ]
     );
+}
+
+#[test]
+fn the_header_of_the_person_has_its_name() {
+    assert_eq!(headers::X_USER_ID, "x-user-id");
 }

@@ -192,7 +192,7 @@ pub struct ValidationFailure {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct FieldError {
-    /// Which value, such as `body.size` or `query.page`. It is `body` when the body cannot be read.
+    /// Which value, such as `body.size`. It begins with `body`, `query`, `path` or `header`. It is only this place when the mistake does not belong to one value, such as `body` when the body cannot be read.
     pub field: String,
     /// What is wrong, for programs: a `RuleCode`, or a code of the service.
     pub code: Option<Code>,
@@ -205,6 +205,18 @@ pub type Code = String;
 
 pub mod errors {
     pub use dizge_contract_types::ErrorCode;
+
+    /// It is not clear who is asking. Logging in again may help. The context is always null.
+    pub const UNAUTHENTICATED: ErrorCode = ErrorCode {
+        code: "UNAUTHENTICATED",
+        status: 401,
+    };
+
+    /// This person may not do this. Logging in again does not help. The context is always null.
+    pub const FORBIDDEN: ErrorCode = ErrorCode {
+        code: "FORBIDDEN",
+        status: 403,
+    };
 
     /// There is no such address.
     pub const NOT_FOUND: ErrorCode = ErrorCode {
@@ -241,4 +253,18 @@ pub mod errors {
         code: "INTERNAL_ERROR",
         status: 500,
     };
+
+    /// The service cannot do this right now. Trying again a little later may help. The context is always null.
+    pub const UNAVAILABLE: ErrorCode = ErrorCode {
+        code: "UNAVAILABLE",
+        status: 503,
+    };
+}
+
+pub mod headers {
+    /// The person who is logged in. The gateway writes it after it has checked the login, and removes one that
+    /// comes from outside. A service that asks another one for this person sends it on.
+    ///
+    /// `type: uuid`
+    pub const X_USER_ID: &str = "x-user-id";
 }

@@ -311,7 +311,7 @@
       "properties": {
         "field": {
           "type": "string",
-          "description": "Which value, such as `body.size` or `query.page`. It is `body` when the body cannot be read.",
+          "description": "Which value, such as `body.size`. It begins with `body`, `query`, `path` or `header`. It is only this place when the mistake does not belong to one value, such as `body` when the body cannot be read.\n",
           "allOf": [
             {
               "pattern": "[^\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]"
