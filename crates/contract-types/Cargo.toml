@@ -1,0 +1,16 @@
+[package]
+name = "dizge-contract-types"
+version = "0.0.1"
+description = "The Rust types that the packages of all dizge contracts share"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dev-dependencies]
+# Without a version, so that crates.io does not ask for them.
+dizge-contracts-lib = { path = "../contracts/lib" }
+dizge-contracts-sample-images = { path = "../generator/tests/sample/crates/contracts/sample-images" }
+
+[lints]
+workspace = true

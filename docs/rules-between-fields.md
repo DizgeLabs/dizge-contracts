@@ -80,8 +80,8 @@ ListImagesQuery:
 `{ "cursor": "abc", "page": 2 }` is refused. `{ "cursor": "abc", "before": null }` is accepted, because a
 null is no value. So is `{}`: at most one also means none.
 
-The error for this rule is not easy to read yet. It names no field in TypeScript
-(`/: must NOT be valid`), and shows the rule as JSON Schema in Rust.
+In Rust, the error names both fields: ``only one of `cursor` and `page` may have a value``. In TypeScript it is not
+easy to read yet: `/: must NOT be valid`.
 
 ## The rules are not in the generated types
 

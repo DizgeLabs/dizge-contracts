@@ -139,8 +139,15 @@ impl Check<'_> {
             if !definition.valid.is_empty() || !definition.invalid.is_empty() {
                 self.report(place, "`valid` and `invalid` are examples of a `pattern`");
             }
+            if definition.form.is_some() {
+                self.report(place, "`form` says in words what a `pattern` asks for");
+            }
             return;
         };
+        let form = definition.form.as_deref().map(str::trim_end);
+        if form.is_some_and(|form| form.is_empty() || form.contains('\n')) {
+            self.report(place, "`form` is one line of text");
+        }
         if SHORTHANDS.iter().any(|short| pattern.contains(short)) {
             self.report(place, "languages differ on `\\d`; write `[0-9]`, and so on");
         }

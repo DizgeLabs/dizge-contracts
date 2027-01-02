@@ -65,6 +65,7 @@ impl Parts {
             doc,
             type_ref,
             pattern,
+            form,
             valid,
             invalid,
             not_blank,
@@ -88,6 +89,7 @@ impl Parts {
         self.add(&[
             ("doc", doc.is_some()),
             ("pattern", pattern.is_some()),
+            ("form", form.is_some()),
             ("valid", !valid.is_empty()),
             ("invalid", !invalid.is_empty()),
             ("notBlank", *not_blank),

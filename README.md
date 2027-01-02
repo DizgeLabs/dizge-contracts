@@ -47,13 +47,15 @@ RenameImageRequest:
 ImageName:
   type: string
   pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+  form: small letters, digits and hyphens
   maxLength: 20
   valid: [beach, beach-2026]
   invalid: [Beach, beach-, my beach]
 ```
 
-`note?` may be left out, and `| null` lets it be null. `valid` and `invalid` are examples: the program
-tries them, so a wrong pattern is found here and not in a running service.
+`note?` may be left out, and `| null` lets it be null. `form` says in words what the pattern asks for. `valid`
+and `invalid` are examples: the program tries them, so a wrong pattern is found here and not in a running
+service.
 
 **2. Generate the code.** This checks every contract and writes the packages. If something is wrong, it
 says what and where. Otherwise the program prints nothing:
@@ -89,7 +91,7 @@ fn main() -> Result<(), serde_json::Error> {
 ```
 
 ```text
-/name: "My Beach" does not match "^[a-z0-9]+(-[a-z0-9]+)*$"
+/name: WRONG_FORM: has the wrong form: small letters, digits and hyphens
 ```
 
 In TypeScript, [with the package added](docs/use-in-typescript.md#add-the-package) as well:

@@ -5,9 +5,6 @@ use crate::contract::{Contract, Event};
 use crate::definition::Choices;
 use crate::operation::Http;
 
-const OPERATION: &str = include_str!("../../templates/rust/operation.rs");
-const ERROR_CODE: &str = include_str!("../../templates/rust/error_code.rs");
-
 impl Contract {
     pub(super) fn rust_operations(&self) -> Vec<String> {
         let mut constants = Vec::new();
@@ -20,7 +17,7 @@ impl Contract {
             constants.extend(docs(Some(&operation.summary())));
             constants.extend(constant(&start, &fields));
         }
-        module("operations", OPERATION, constants)
+        module("operations", "Operation", constants)
     }
 
     pub(super) fn rust_errors(&self) -> Vec<String> {
@@ -34,7 +31,7 @@ impl Contract {
                 constants.extend(constant(&start, &fields));
             }
         }
-        module("errors", ERROR_CODE, constants)
+        module("errors", "ErrorCode", constants)
     }
 }
 
@@ -59,12 +56,13 @@ pub(super) fn event(name: &str, event: &Event) -> Vec<String> {
     code
 }
 
-/// A module that starts with the type of its constants. Without constants there is no module.
+/// A module that starts with the type of its constants. All packages take it from one crate, so that
+/// it is the same type in each. Without constants there is no module.
 fn module(name: &str, type_of_all: &str, constants: Vec<String>) -> Vec<String> {
     if constants.is_empty() {
         return Vec::new();
     }
-    let mut lines: Vec<_> = type_of_all.lines().map(str::to_owned).collect();
+    let mut lines = vec![format!("pub use dizge_contract_types::{type_of_all};")];
     lines.extend(constants);
     let mut code = vec![String::new()];
     code.extend(block(&format!("pub mod {name}"), &lines));

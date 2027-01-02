@@ -198,7 +198,7 @@ fn an_object_may_hold_objects_of_its_own_type() {
 
     let broken = folder("beach", json!([]), json!(["7"]));
     let refusal = refusal_of::<Folder>(&folder("2026", json!([broken]), json!(null)));
-    assert!(refusal.starts_with("/imageIds/0: \"7\" "), "{refusal}");
+    assert_eq!(refusal, "/imageIds/0: WRONG_FORM: is not a uuid");
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn an_object_may_be_in_a_field_of_its_own_type() {
 
     let broken = json!({ "imageId": "7", "madeFrom": null });
     let refusal = refusal_of::<ImageVersion>(&json!({ "imageId": ID, "madeFrom": broken }));
-    assert!(refusal.starts_with("/imageId: \"7\" "), "{refusal}");
+    assert_eq!(refusal, "/imageId: WRONG_FORM: is not a uuid");
 }
 
 #[test]
@@ -219,6 +219,21 @@ fn a_value_of_an_enum_is_only_a_text() {
     for status in [json!({ "queued": null }), json!(["queued"])] {
         let refusal = refusal_of::<ImageDto>(&with(image(), &json!({ "status": status })));
         assert!(refusal.starts_with("invalid type: "), "{refusal}");
+    }
+}
+
+#[test]
+fn a_value_of_an_enum_knows_its_text() {
+    const QUEUED: &str = ImageStatus::Queued.as_str();
+
+    assert_eq!(QUEUED, "queued");
+    assert_eq!(ImageError::TooLarge.as_str(), "too-large");
+    for value in [
+        OddNamesSelf::Self_,
+        OddNamesSelf::_2,
+        OddNamesSelf::LowLight,
+    ] {
+        assert_eq!(json!(value), value.as_str());
     }
 }
 

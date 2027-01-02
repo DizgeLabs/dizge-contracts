@@ -119,12 +119,7 @@ fn operations_and_errors_become_constants() {
         modules,
         r#"
 pub mod operations {
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub struct Operation {
-        pub method: &'static str,
-        /// It starts at the base URL of the service.
-        pub path: &'static str,
-    }
+    pub use dizge_contract_types::Operation;
 
     /// By name.
     ///
@@ -142,12 +137,7 @@ pub mod operations {
 }
 
 pub mod errors {
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub struct ErrorCode {
-        pub code: &'static str,
-        /// The HTTP status of the answer.
-        pub status: u16,
-    }
+    pub use dizge_contract_types::ErrorCode;
 
     /// No such image.
     pub const IMAGE_NOT_FOUND: ErrorCode = ErrorCode {
@@ -222,6 +212,24 @@ serde_json = "1"
 workspace = true
 "#
     );
+}
+
+#[test]
+fn only_a_package_with_constants_needs_their_types() {
+    let errors = ("errors", ERRORS);
+    let operations = ("operations", OPERATIONS);
+    let needed = "[dependencies]\ndizge-contract-types.workspace = true\njsonschema";
+
+    for (files, expected) in [
+        (&[][..], false),
+        (&[errors], true),
+        (&[operations], true),
+        (&[errors, operations], true),
+    ] {
+        let manifest = contract("images", files).rust_manifest(&Contracts::new());
+        assert_eq!(manifest.contains(needed), expected, "{files:?}");
+        assert_eq!(manifest.contains("contract-types"), expected, "{files:?}");
+    }
 }
 
 #[test]

@@ -140,6 +140,24 @@ fn a_text_has_a_pattern_and_is_not_blank() {
     );
 }
 
+/// The `doc` is in the `description` of the type, so the `form` has one of its own.
+#[test]
+fn the_form_of_a_pattern_is_next_to_it() {
+    let types =
+        "A: { type: string, doc: A name., pattern: '^a$', form: one a, valid: [a], invalid: [b] }";
+    let schema = contract("images", &[("types", types)]).json_schema();
+
+    assert_eq!(
+        schema["$defs"]["A"],
+        json!({
+            "type": "string",
+            "description": "A name.",
+            "allOf": [{ "pattern": "^a$", "description": "one a" }],
+        })
+    );
+    assert_schema(types, &[json!("a")], &[json!("b")]);
+}
+
 #[test]
 fn a_named_type_keeps_its_rules_where_it_is_used() {
     assert_schema(

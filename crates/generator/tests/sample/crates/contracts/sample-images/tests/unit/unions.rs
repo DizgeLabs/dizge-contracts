@@ -70,13 +70,13 @@ fn a_type_of_a_union_is_read_on_its_own_too() {
     read::<Link>(&link());
 
     let refusal = refusal_of::<Photo>(&with(photo(), &json!({ "type": "sketch" })));
-    assert_eq!(refusal, "/type: \"photo\" was expected");
+    assert_eq!(refusal, "/type: UNKNOWN_VALUE: has to be photo");
     let refusal = refusal_of::<Photo>(&without(photo(), "type"));
-    assert_eq!(refusal, ": \"type\" is a required property");
+    assert_eq!(refusal, "/type: MISSING: is required");
     let refusal = refusal_of::<Drawing>(&photo());
-    assert!(
-        refusal.starts_with("/type: \"photo\" is not one of"),
-        "{refusal}"
+    assert_eq!(
+        refusal,
+        "/type: UNKNOWN_VALUE: has to be one of: sketch, painting"
     );
 }
 
@@ -84,8 +84,10 @@ fn a_type_of_a_union_is_read_on_its_own_too() {
 fn a_record_with_a_wrong_tag_is_refused() {
     for tag in [json!("foto"), json!("drawing"), json!(null), json!(7)] {
         let refusal = refusal_of::<Media>(&with(photo(), &json!({ "type": tag })));
-        let expected = format!("/type: {tag} is not one of");
-        assert!(refusal.starts_with(&expected), "{refusal}");
+        assert_eq!(
+            refusal, "/type: UNKNOWN_VALUE: has to be one of: photo, sketch, painting",
+            "{tag}"
+        );
     }
 }
 
@@ -98,8 +100,8 @@ fn a_record_without_a_tag_is_the_type_that_has_none() {
     assert_eq!(
         problems,
         [
-            ": \"url\" is a required property",
-            ": Additional properties are not allowed ('width' was unexpected)",
+            "/url: MISSING: is required",
+            "/width: UNKNOWN_FIELD: is not in the contract",
         ]
     );
 }
@@ -113,8 +115,8 @@ fn a_refusal_names_only_the_mistakes_of_the_type_that_was_meant() {
     assert_eq!(
         problems,
         [
-            ": \"width\" is a required property",
-            ": Additional properties are not allowed ('url' was unexpected)",
+            "/url: UNKNOWN_FIELD: is not in the contract",
+            "/width: MISSING: is required",
         ]
     );
 }
@@ -129,5 +131,10 @@ fn a_union_in_a_record_is_checked_too() {
         refusal_of::<CreateImageRequest>(&request(media));
     }
     let refusal = refusal_of::<CreateImageRequest>(&request(with(photo(), &json!({ "width": 0 }))));
-    assert_eq!(refusal, "/width: 0 is less than the minimum of 1");
+    assert_eq!(refusal, "/width: TOO_SMALL: may not be less than 1");
+    for width in [json!("640"), json!(null), json!(1.5)] {
+        let photo = with(photo(), &json!({ "width": width }));
+        let refusal = refusal_of::<CreateImageRequest>(&request(photo));
+        assert_eq!(refusal, "/width: WRONG_TYPE: has to be a whole number");
+    }
 }

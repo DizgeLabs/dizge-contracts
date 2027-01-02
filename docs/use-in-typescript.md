@@ -179,6 +179,9 @@ The comment of an operation says what it answers. For `page of ImageDto`,
 The error names every mistake, one on each line. The part before the colon is the place: `/name` is the
 field `name`, `/sizes/1/width` the width of the second size, and `/` the whole value.
 
+In Rust, each mistake also has [a code for programs](use-in-rust.md#when-json-is-refused). In TypeScript there is
+none yet.
+
 | The error says | It means |
 |---|---|
 | `/: must NOT have additional properties: nmae` | The contract has no such field. Most often the two sides use [different versions](change-a-contract.md). |

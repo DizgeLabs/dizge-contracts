@@ -48,10 +48,19 @@ impl Contract {
             definition.schema.clone().unwrap_or_default()
         };
 
-        let rules = self.rules(definition);
+        let pattern = definition.pattern.as_deref();
+        let form = definition.form.as_deref();
+        let mut rules = self.rules(definition);
+        if let (Some(pattern), Some(form)) = (pattern, form) {
+            // The `description` next to the type is its `doc`, so this one has a place of its own.
+            rules.push(json!({ "pattern": pattern, "description": form.trim_end() }));
+        }
         let keys = [
             ("description", definition.doc.as_deref().map(Value::from)),
-            ("pattern", definition.pattern.as_deref().map(Value::from)),
+            (
+                "pattern",
+                pattern.filter(|_| form.is_none()).map(Value::from),
+            ),
             ("minLength", definition.min_length.map(Value::from)),
             ("maxLength", definition.max_length.map(Value::from)),
             ("minimum", definition.min.map(Value::from)),

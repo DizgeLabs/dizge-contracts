@@ -125,11 +125,15 @@ tries them, and refuses the contract when the pattern does not do what they say.
 ImageName:
   type: string
   pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+  form: small letters, digits and hyphens
   maxLength: 20
   valid: [beach, beach-2026]
   invalid: [Beach, beach-, my beach]
 ```
 
+- **Say it in words with `form`.** Few people can read a pattern. When a Rust service refuses a name, the error
+  ends with this line: `has the wrong form: small letters, digits and hyphens`. You may leave it out, and then
+  the error only says that the form is wrong.
 - Begin with `^` and end with `$`. Without them it is enough if the pattern fits somewhere in the text.
 - Write `[0-9]` instead of `\d`, and spell out `\w`, `\s` and `\b` as well. Rust and JavaScript do not
   agree on what they mean, so the program refuses them.

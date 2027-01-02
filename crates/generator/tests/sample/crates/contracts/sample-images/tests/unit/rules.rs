@@ -3,7 +3,7 @@
 use std::fmt::Debug;
 
 use dizge_contracts_sample_images::{
-    ImageDto, ImagePlace, ImageSize, ListImagesQuery, PreviewRequest, ResizeAttempt,
+    Folder, ImageDto, ImagePlace, ImageSize, ListImagesQuery, Photo, PreviewRequest, ResizeAttempt,
     SearchImagesRequest, UpdateImageRequest,
 };
 use serde::Serialize;
@@ -19,12 +19,11 @@ fn assert_fine<T: DeserializeOwned + Serialize>(record: &Value, changes: &[Value
     }
 }
 
-/// Each of the changes breaks one rule. The refusal starts with the text next to it.
+/// Each of the changes breaks one rule. The refusal is the text next to it.
 fn assert_refused<T: DeserializeOwned + Debug>(record: &Value, cases: &[(Value, &str)]) {
     for (changes, problem) in cases {
         let refusal = refusal_of::<T>(&with(record.clone(), changes));
-        assert!(refusal.starts_with(problem), "{changes}: {refusal}");
-        assert_eq!(refusal.lines().count(), 1, "{changes}: {refusal}");
+        assert_eq!(refusal, *problem, "{changes}");
     }
 }
 
@@ -39,10 +38,22 @@ fn a_number_stays_between_its_limits() {
     assert_refused::<ImageSize>(
         &size(),
         &[
-            (json!({ "width": 0 }), "/width: 0 is less than the minimum"),
-            (json!({ "height": 9001 }), "/height: 9001 is greater than"),
-            (json!({ "scale": -0.1 }), "/scale: -0.1 is less than"),
-            (json!({ "scale": 4.1 }), "/scale: 4.1 is greater than"),
+            (
+                json!({ "width": 0 }),
+                "/width: TOO_SMALL: may not be less than 1",
+            ),
+            (
+                json!({ "height": 9001 }),
+                "/height: TOO_LARGE: may not be more than 9000",
+            ),
+            (
+                json!({ "scale": -0.1 }),
+                "/scale: TOO_SMALL: may not be less than 0",
+            ),
+            (
+                json!({ "scale": 4.1 }),
+                "/scale: TOO_LARGE: may not be more than 4",
+            ),
         ],
     );
 }
@@ -61,23 +72,23 @@ fn a_text_has_a_length_and_a_pattern() {
         &[
             (
                 json!({ "name": "My beach" }),
-                "/name: \"My beach\" does not match",
+                "/name: WRONG_FORM: has the wrong form: small letters, digits and hyphens",
             ),
             (
                 json!({ "name": "beach\n" }),
-                "/name: \"beach\\n\" does not match",
+                "/name: WRONG_FORM: has the wrong form: small letters, digits and hyphens",
             ),
             (
                 json!({ "name": "a".repeat(21) }),
-                "/name: \"aaaaaaaaaaaaaaaaaaaaa\" is longer",
+                "/name: TOO_LONG: may have at most 20 characters",
             ),
             (
                 json!({ "caption": "🌊🌊" }),
-                "/caption: \"🌊🌊\" is shorter",
+                "/caption: TOO_SHORT: needs at least 3 characters",
             ),
             (
                 json!({ "caption": "ten waves!" }),
-                "/caption: \"ten waves!\" is longer",
+                "/caption: TOO_LONG: may have at most 9 characters",
             ),
         ],
     );
@@ -87,8 +98,10 @@ fn a_text_has_a_length_and_a_pattern() {
 fn a_text_that_is_not_blank_has_more_than_white_space() {
     for blank in ["   ", "\t\r\n", "\u{a0}\u{2003}\u{3000}"] {
         let refusal = refusal_of::<UpdateImageRequest>(&json!({ "caption": blank }));
-        assert!(refusal.starts_with("/caption: "), "{blank:?}: {refusal}");
-        assert!(refusal.contains("does not match"), "{blank:?}: {refusal}");
+        assert_eq!(
+            refusal, "/caption: NOT_BLANK: may not be blank",
+            "{blank:?}"
+        );
     }
     assert_fine::<UpdateImageRequest>(&json!({}), &[json!({ "caption": "  a  " })]);
 }
@@ -103,28 +116,34 @@ fn a_list_has_a_length_and_no_value_twice() {
     assert_refused::<ImageSize>(
         &size(),
         &[
-            (json!({ "colors": [] }), "/colors: [] has less than 1 item"),
+            (
+                json!({ "colors": [] }),
+                "/colors: TOO_FEW: needs at least 1 entry",
+            ),
             (
                 json!({ "colors": ["a", "b", "c"] }),
-                "/colors: [\"a\",\"b\",\"c\"] has more than 2",
+                "/colors: TOO_MANY: may have at most 2 entries",
             ),
             (
                 json!({ "colors": ["a", "a"] }),
-                "/colors: [\"a\",\"a\"] has non-unique elements",
+                "/colors: NOT_UNIQUE: has an entry twice",
             ),
         ],
     );
     assert_refused::<ImageDto>(
         &image(),
         &[
-            (json!({ "tags": [] }), "/tags: [] has less than 1 item"),
+            (
+                json!({ "tags": [] }),
+                "/tags: TOO_FEW: needs at least 1 entry",
+            ),
             (
                 json!({ "tags": ["sea", "s"] }),
-                "/tags/1: \"s\" is shorter than 2",
+                "/tags/1: TOO_SHORT: needs at least 2 characters",
             ),
             (
                 json!({ "tags": ["sea", "seahorses"] }),
-                "/tags/1: \"seahorses\" is longer than 8",
+                "/tags/1: TOO_LONG: may have at most 8 characters",
             ),
         ],
     );
@@ -152,8 +171,13 @@ fn a_uuid_and_a_timestamp_have_one_form() {
         ("uploadedAt", "2026-12-31 09:00:00Z".to_owned()),
     ] {
         let refusal = refusal_of::<ImageDto>(&with(image(), &json!({ field: text })));
-        let expected = format!("/{field}: {text:?} does not match");
-        assert!(refusal.starts_with(&expected), "{refusal}");
+        let kind = if field == "imageId" {
+            "uuid"
+        } else {
+            "timestamp"
+        };
+        let expected = format!("/{field}: WRONG_FORM: is not a {kind}");
+        assert_eq!(refusal, expected, "{text}");
     }
 }
 
@@ -173,25 +197,31 @@ fn a_value_decides_what_other_fields_hold() {
         &[
             (
                 json!({ "status": "queued", "startedAt": null }),
-                "/finishedAt: ",
+                "/finishedAt: DOES_NOT_FIT: has to be null, because of `status`",
             ),
             (
                 json!({ "status": "paused", "finishedAt": null }),
-                "/startedAt: ",
+                "/startedAt: DOES_NOT_FIT: has to be null, because of `status`",
             ),
-            (json!({ "status": "resizing" }), "/finishedAt: "),
+            (
+                json!({ "status": "resizing" }),
+                "/finishedAt: DOES_NOT_FIT: has to be null, because of `status`",
+            ),
             (
                 json!({ "startedAt": null }),
-                "/startedAt: null is not of type \"string\"",
+                "/startedAt: DOES_NOT_FIT: has to be a text, because of `status`",
             ),
             (
                 json!({ "error": "timeout" }),
-                "/error: \"timeout\" is not of type \"null\"",
+                "/error: DOES_NOT_FIT: has to be null, because of `status`",
             ),
-            (json!({ "status": "failed" }), "/error: null is not one of"),
+            (
+                json!({ "status": "failed" }),
+                "/error: DOES_NOT_FIT: has to be one of: too-large, unreadable, timeout, because of `status`",
+            ),
             (
                 with(failed, &json!({ "finishedAt": null })),
-                "/finishedAt: null is not of type",
+                "/finishedAt: DOES_NOT_FIT: has to be a text, because of `status`",
             ),
         ],
     );
@@ -206,9 +236,12 @@ fn a_field_that_a_table_describes_is_there() {
         &[
             (
                 json!({ "folderId": ID }),
-                ": \"position\" is a required property",
+                "/position: MISSING: is required, because of `folderId`",
             ),
-            (json!({ "position": 3 }), "/position: "),
+            (
+                json!({ "position": 3 }),
+                "/position: DOES_NOT_FIT: has to be left out, because of `folderId`",
+            ),
         ],
     );
 }
@@ -224,18 +257,21 @@ fn null_decides_what_other_fields_hold() {
     assert_refused::<ImageDto>(
         &image(),
         &[
-            (json!({ "position": 3 }), "/position: "),
+            (
+                json!({ "position": 3 }),
+                "/position: DOES_NOT_FIT: has to be left out, because of `folderId`",
+            ),
             (
                 json!({ "folderName": "2026" }),
-                "/folderName: \"2026\" is not of type \"null\"",
+                "/folderName: DOES_NOT_FIT: has to be null, because of `folderId`",
             ),
             (
                 json!({ "folderId": ID }),
-                "/folderName: null is not of type \"string\"",
+                "/folderName: DOES_NOT_FIT: has to be a text, because of `folderId`",
             ),
             (
                 with(in_a_folder, &json!({ "position": -1 })),
-                "/position: -1 is less than",
+                "/position: TOO_SMALL: may not be less than 0",
             ),
         ],
     );
@@ -252,14 +288,17 @@ fn null_decides_what_other_fields_hold() {
     assert_refused::<ResizeAttempt>(
         &attempt,
         &[
-            (json!({ "retryAt": TIME }), "/retryAt: "),
+            (
+                json!({ "retryAt": TIME }),
+                "/retryAt: DOES_NOT_FIT: has to be null, because of `error`",
+            ),
             (
                 json!({ "error": "unreadable", "retryAt": TIME }),
-                "/retryAt: ",
+                "/retryAt: DOES_NOT_FIT: has to be null, because of `error`",
             ),
             (
                 json!({ "error": "timeout" }),
-                "/retryAt: null is not of type \"string\"",
+                "/retryAt: DOES_NOT_FIT: has to be a text, because of `error`",
             ),
         ],
     );
@@ -285,23 +324,30 @@ fn a_value_decides_which_type_of_a_union_a_field_holds() {
         &[
             (
                 json!({ "kind": "photo" }),
-                "/media: null is not of type \"object\"",
+                "/media: DOES_NOT_FIT: has to be an object, because of `kind`",
             ),
-            (json!({ "kind": "drawing", "media": photo }), "/media"),
+            (
+                json!({ "kind": "drawing", "media": photo }),
+                "/media/type: DOES_NOT_FIT: has to be one of: sketch, painting, because of `kind`",
+            ),
             (
                 json!({ "kind": "drawing", "media": link }),
-                "/media: \"type\" is a required",
+                "/media/type: MISSING: is required, because of `kind`",
             ),
-            (json!({ "kind": "none", "media": photo }), "/media: "),
-            (json!({ "kind": "none", "size": size() }), "/size: "),
+            (
+                json!({ "kind": "none", "media": photo }),
+                "/media: DOES_NOT_FIT: has to be null, because of `kind`",
+            ),
+            (
+                json!({ "kind": "none", "size": size() }),
+                "/size: DOES_NOT_FIT: has to be left out, because of `kind`",
+            ),
         ],
     );
 
     let refusal = refusal_of::<PreviewRequest>(&json!({ "kind": "photo", "media": sketch }));
-    assert!(
-        refusal.contains("/media/type: \"photo\" was expected"),
-        "{refusal}"
-    );
+    let expected = "/media/type: DOES_NOT_FIT: has to be photo, because of `kind`";
+    assert!(refusal.lines().any(|line| line == expected), "{refusal}");
 }
 
 #[test]
@@ -314,13 +360,18 @@ fn at_most_one_of_some_fields_has_a_value() {
         json!({ "cursor": "a", "before": null }),
     ];
     assert_fine::<ListImagesQuery>(&json!({}), &fine);
-    for two in [
-        json!({ "cursor": "a", "page": 1 }),
-        json!({ "cursor": "a", "before": TIME }),
-        json!({ "page": 1, "before": TIME }),
+    for (two, [first, second]) in [
+        (json!({ "cursor": "a", "page": 1 }), ["cursor", "page"]),
+        (
+            json!({ "cursor": "a", "before": TIME }),
+            ["cursor", "before"],
+        ),
+        (json!({ "page": 1, "before": TIME }), ["page", "before"]),
     ] {
         let refusal = refusal_of::<ListImagesQuery>(&two);
-        assert!(refusal.starts_with(": {"), "{refusal}");
+        let expected =
+            format!(": DOES_NOT_FIT: only one of `{first}` and `{second}` may have a value");
+        assert_eq!(refusal, expected);
     }
 }
 
@@ -333,14 +384,12 @@ fn a_type_in_json_schema_is_checked_in_a_record() {
         json!({ "filter": [{ "tag": "sea" }, [{ "tag": "sun" }]] }),
     ];
     assert_fine::<SearchImagesRequest>(&request, &fine);
-    assert_refused::<SearchImagesRequest>(
-        &request,
-        &[
-            (json!({ "filter": "sea" }), "/filter: "),
-            (json!({ "filter": { "tag": "s" } }), "/filter: "),
-            (json!({ "filter": [[{ "tag": 7 }]] }), "/filter: "),
-        ],
-    );
+    for filter in [json!("sea"), json!({ "tag": "s" }), json!([[{ "tag": 7 }]])] {
+        let refusal =
+            refusal_of::<SearchImagesRequest>(&with(request.clone(), &json!({ "filter": filter })));
+        let expected = "/filter: NOT_VALID: breaks a rule of the contract";
+        assert_eq!(refusal, expected, "{filter}");
+    }
 }
 
 #[test]
@@ -351,18 +400,17 @@ fn a_type_of_another_contract_is_checked_too() {
         &[
             (
                 json!({ "search": { "text": " " } }),
-                "/text: \" \" does not match",
+                "/text: NOT_BLANK: may not be blank",
             ),
             (
                 json!({ "without": ["sun", ""] }),
-                "/without/1: \"\" does not match",
-            ),
-            (
-                json!({ "search": { "text": "sea", "order": "best" } }),
-                "unknown variant `best`",
+                "/without/1: NOT_BLANK: may not be blank",
             ),
         ],
     );
+    let search = json!({ "search": { "text": "sea", "order": "best" } });
+    let refusal = refusal_of::<SearchImagesRequest>(&search);
+    assert!(refusal.starts_with("unknown variant `best`"), "{refusal}");
 }
 
 #[test]
@@ -370,7 +418,72 @@ fn an_object_in_a_list_is_checked_too() {
     let sizes = json!([size(), with(size(), &json!({ "width": 0 }))]);
     let refusal = refusal_of::<ImageDto>(&with(image(), &json!({ "sizes": sizes })));
 
-    assert_eq!(refusal, "/width: 0 is less than the minimum of 1");
+    assert_eq!(refusal, "/width: TOO_SMALL: may not be less than 1");
+}
+
+#[test]
+fn a_value_may_break_two_rules() {
+    let refusal = refusal_of::<UpdateImageRequest>(&json!({ "caption": " " }));
+
+    let mut problems: Vec<_> = refusal.lines().collect();
+    problems.sort_unstable();
+    assert_eq!(
+        problems,
+        [
+            "/caption: NOT_BLANK: may not be blank",
+            "/caption: TOO_SHORT: needs at least 3 characters",
+        ]
+    );
+}
+
+/// The `when` table asks for a timestamp too. It is said once that this is none.
+#[test]
+fn a_mistake_of_the_value_itself_is_named_once() {
+    let refusal = refusal_of::<ImageDto>(&with(image(), &json!({ "startedAt": "today" })));
+
+    assert_eq!(refusal, "/startedAt: WRONG_FORM: is not a timestamp");
+}
+
+/// It may be long, or a password.
+#[test]
+fn a_refusal_does_not_repeat_the_value() {
+    let long = "Hunter2: ".repeat(100_000);
+
+    let refusal = refusal_of::<UpdateImageRequest>(&json!({ "name": long, "caption": long }));
+    assert_eq!(refusal.lines().count(), 3, "{}", refusal.len());
+    assert!(!refusal.contains("Hunter2"));
+    assert!(refusal.len() < 200);
+
+    let refusal = refusal_of::<Photo>(&json!({ "type": long, "width": long }));
+    assert_eq!(refusal.lines().count(), 2, "{}", refusal.len());
+    assert!(!refusal.contains("Hunter2"));
+}
+
+/// The name of an unknown field comes from the sender.
+#[test]
+fn a_name_from_outside_does_not_break_the_line() {
+    let refusal =
+        |name: &str| refusal_of::<Photo>(&json!({ "type": "photo", "width": 1, name: 1 }));
+
+    for (name, place) in [
+        ("color", "/color"),
+        ("a/b", "/a~1b"),
+        ("a\n/b: TOO_LONG: c", "/a?~1b? TOO_LONG? c"),
+    ] {
+        let expected = format!("{place}: UNKNOWN_FIELD: is not in the contract");
+        assert_eq!(refusal(name), expected);
+    }
+    assert!(refusal(&"a".repeat(1_000_000)).len() < 300);
+}
+
+/// This would take minutes if each mistake was compared with all the others.
+#[test]
+fn a_long_list_of_mistakes_is_named_quickly() {
+    let ids = vec!["7"; 200_000];
+    let refusal = refusal_of::<Folder>(&json!({ "name": "a", "folders": [], "imageIds": ids }));
+
+    assert_eq!(refusal.lines().count(), ids.len());
+    assert!(refusal.ends_with("/imageIds/199999: WRONG_FORM: is not a uuid"));
 }
 
 #[test]

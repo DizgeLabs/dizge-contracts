@@ -15,7 +15,7 @@ are not released yet.
 - Every `doc` and the pages of the contract may be read by anyone.
 - The contracts that [this one uses](../use-another-contract.md) are released already, in the version that they
   have here.
-
+- [`dizge-contract-types`](#the-types-that-all-packages-share) is released too, in the version that it has here.
 - The [changelog](#the-changelog) says what the people who use the package need to know.
 
 Is it the first version of the package? Then [release it by hand](#the-first-version) before you push its tag.
@@ -80,6 +80,24 @@ released from your computer. You need an account on crates.io, and `cargo login`
    No password is stored anywhere.
 4. Push the tag as [above](#release), here `lib-v0.0.1`. GitHub sees that the version is there already, so it
    only runs the tests and adds the changelog.
+
+## The types that all packages share
+
+A package with error codes or operations needs `dizge-contract-types`. This package has no contract. It is
+written by hand in `crates/contract-types`, so it has no tag and no changelog either. Release it from your
+computer, as in steps 1 and 2 of [the first version](#the-first-version):
+
+```bash
+cargo publish --dry-run --package dizge-contract-types
+cargo publish --package dizge-contract-types
+```
+
+**Change it only when there is no other way.** Cargo treats `0.0.1` and `0.0.2` as two separate packages, so an
+`ErrorCode` of one does not fit where the other is expected. A new version therefore means more work:
+
+1. Raise it in `crates/contract-types/Cargo.toml` and in the `Cargo.toml` of the repository.
+2. Release it.
+3. Raise the version of every contract with error codes or operations, and release their packages.
 
 ## When something was wrong
 

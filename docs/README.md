@@ -51,7 +51,7 @@ Each contract also has pages of its own. They say what it is for and show its JS
 | `uuid`, `timestamp` | An id; a moment in time | [What a field can hold](describe-an-object.md#what-a-field-can-hold) |
 | `min`, `maxLength`, `unique`, `notBlank`, ... | A limit | [Limits](describe-an-object.md#limits) |
 | `enum` | The allowed values | [Allowed values](describe-an-object.md#allowed-values) |
-| `pattern`, `valid`, `invalid` | The form of a text, with examples | [The form of a text](describe-an-object.md#the-form-of-a-text) |
+| `pattern`, `form`, `valid`, `invalid` | The form of a text, the same in words, and examples | [The form of a text](describe-an-object.md#the-form-of-a-text) |
 | `doc` | A comment that ends up in the generated code | [Explain with `doc`](describe-an-object.md#explain-with-doc) |
 | `open: true` | Unknown fields are welcome | [Objects with unknown fields](describe-an-object.md#objects-with-unknown-fields) |
 | `schema` | A piece of plain JSON Schema | [When the YAML is not enough](describe-an-object.md#when-the-yaml-is-not-enough) |

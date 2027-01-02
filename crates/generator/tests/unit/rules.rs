@@ -234,6 +234,24 @@ fn a_pattern_has_examples_and_examples_have_a_pattern() {
 }
 
 #[test]
+fn the_form_of_a_pattern_is_one_line() {
+    let of = |form: &str| {
+        let rest = "pattern: a, valid: [a], invalid: [b]";
+        problems_of_types(&format!("A: {{ type: string, {rest}, form: {form} }}"))
+    };
+
+    assert_eq!(of("the letter a"), NONE);
+    assert_eq!(of("\"the letter a\\n\""), NONE);
+    for form in ["''", "' '", "\"the letter\\na\""] {
+        assert_eq!(of(form), ["A: `form` is one line of text"], "{form}");
+    }
+    assert_eq!(
+        problems_of_types("A: { type: string, form: the letter a }"),
+        ["A: `form` says in words what a `pattern` asks for"]
+    );
+}
+
+#[test]
 fn a_pattern_that_is_not_readable_is_refused() {
     assert_problems(&[(
         "A: { type: string, pattern: '^(a$', valid: [a], invalid: [b] }",

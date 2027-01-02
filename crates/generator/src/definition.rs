@@ -32,6 +32,8 @@ pub struct Definition {
     #[serde(rename = "type")]
     pub type_ref: Option<TypeRef>,
     pub pattern: Option<String>,
+    /// What the pattern asks for, in words.
+    pub form: Option<String>,
     pub valid: Vec<String>,
     pub invalid: Vec<String>,
     pub not_blank: bool,

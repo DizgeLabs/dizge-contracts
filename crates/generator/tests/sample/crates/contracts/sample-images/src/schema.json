@@ -1274,8 +1274,13 @@
     },
     "ImageName": {
       "type": "string",
-      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "maxLength": 20
+      "maxLength": 20,
+      "allOf": [
+        {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "small letters, digits and hyphens"
+        }
+      ]
     },
     "ResizeJob": {
       "type": "object",

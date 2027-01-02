@@ -12,11 +12,24 @@ use serde_json::{Value, json};
 
 use super::*;
 
-static SCHEMAS: LazyLock<Registry> = LazyLock::new(|| {
-    let schemas = schemas().into_iter().map(|(file, text)| {
-        let schema: Value = serde_json::from_str(text).expect("the schema is JSON");
-        (format!("json-schema:///{file}"), schema)
-    });
+// The patterns that the generator writes itself, as in its `schema.rs`.
+const UUID: &str = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
+/// At most microseconds, and always a time zone.
+const TIMESTAMP: &str = r"^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$";
+/// One character that is not white space. `\S` differs between languages.
+const NOT_BLANK: &str =
+    r"[^\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]";
+
+static SCHEMAS: LazyLock<BTreeMap<&str, Value>> = LazyLock::new(|| {
+    let schemas = schemas().into_iter();
+    let schemas = schemas.map(|(file, text)| (file, serde_json::from_str(text)));
+    let schemas = schemas.map(|(file, schema)| (file, schema.expect("the schema is JSON")));
+    schemas.collect()
+});
+
+static REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
+    let schemas = SCHEMAS.iter();
+    let schemas = schemas.map(|(file, schema)| (format!("json-schema:///{file}"), schema.clone()));
     let registry = Registry::new().extend(schemas);
     let registry = registry.and_then(|registry| registry.prepare());
     registry.expect("the schemas are valid")
@@ -24,30 +37,188 @@ static SCHEMAS: LazyLock<Registry> = LazyLock::new(|| {
 
 fn validator(name: &str) -> Validator {
     let place = format!("json-schema:///{FILE}#/$defs/{name}");
-    let options = jsonschema::options().with_registry(&SCHEMAS);
+    let options = jsonschema::options().with_registry(&REGISTRY);
     let validator = options.build(&json!({ "$ref": place }));
     validator.expect("the schema is valid")
 }
 
-fn check(validator: &Validator, record: &impl Serialize) -> Result<(), String> {
+/// Writes a line for each mistake: where it is, a code for programs and a sentence for people. The value
+/// is not in it, because it may be long or a secret.
+fn check(name: &str, validator: &Validator, record: &impl Serialize) -> Result<(), String> {
+    use std::collections::HashSet;
+
     let record = serde_json::to_value(record).map_err(|error| error.to_string())?;
-    let problems = validator.iter_errors(&record);
-    let problems: Vec<_> = problems
-        .map(|problem| format!("{}: {problem}", problem.instance_path()))
-        .collect();
-    if problems.is_empty() {
+    let mut problems = Vec::new();
+    for error in validator.iter_errors(&record) {
+        let (schema, because) = broken(name, &error);
+        let keyword = error.kind().keyword();
+        for place in places(&error) {
+            problems.push((place, because, explain(keyword, schema)));
+        }
+    }
+
+    // A rule of `when` repeats what the field itself asks for. That is said once, without the `when`.
+    let own = problems.iter().filter(|(_, because, _)| because.is_none());
+    let own: HashSet<_> = own.map(|(place, ..)| place.clone()).collect();
+    problems.retain(|(place, because, _)| because.is_none() || !own.contains(place));
+
+    let mut lines = Vec::new();
+    let mut written = HashSet::new();
+    for (place, because, (code, text)) in problems {
+        let line = match because {
+            None => format!("{place}: {code}: {text}"),
+            Some(field) if code == "MISSING" => {
+                format!("{place}: {code}: {text}, because of `{field}`")
+            }
+            Some(field) => format!("{place}: DOES_NOT_FIT: {text}, because of `{field}`"),
+        };
+        if written.insert(line.clone()) {
+            lines.push(line);
+        }
+    }
+    if lines.is_empty() {
         return Ok(());
     }
-    Err(problems.join("\n"))
+    Err(lines.join("\n"))
+}
+
+/// Where the mistakes are. A field that is missing or unknown has a place too.
+fn places(error: &jsonschema::ValidationError) -> Vec<String> {
+    use jsonschema::error::ValidationErrorKind::{AdditionalProperties, Required};
+
+    let object = error.instance_path();
+    let places = match error.kind() {
+        Required { property } => {
+            vec![object.join(property.as_str().unwrap_or_default())]
+        }
+        AdditionalProperties { unexpected } => {
+            let fields = unexpected.iter();
+            fields.map(|field| object.join(field.as_str())).collect()
+        }
+        _ => vec![object.clone()],
+    };
+    // The name of an unknown field comes from outside. It may not begin a new line or be very long.
+    let tidy = places.iter().map(|place| {
+        let place = place.as_str().chars().take(200);
+        let place = place.map(|sign| if sign.is_control() { '?' } else { sign });
+        place.collect::<String>().replace(": ", "? ")
+    });
+    tidy.collect()
+}
+
+/// The schema with the broken keyword, and the field of a `when` table that asks for it. Null when the
+/// schema is not found.
+fn broken(
+    name: &str,
+    error: &jsonschema::ValidationError,
+) -> (&'static Value, Option<&'static str>) {
+    let mut file = FILE;
+    let mut schema = &SCHEMAS[file]["$defs"][name];
+    let mut because = None;
+    // The first step leads from the validator to the type, and the last one to the keyword.
+    let path = error.evaluation_path().as_str();
+    let steps: Vec<_> = path.split('/').skip(2).collect();
+    for step in &steps[..steps.len().saturating_sub(1)] {
+        if *step == "then" && schema["then"]["$ref"].is_null() {
+            let fields = schema["if"]["properties"].as_object();
+            because = fields.and_then(|fields| fields.keys().next().map(String::as_str));
+        }
+        let target = schema["$ref"].as_str().and_then(|it| it.split_once('#'));
+        let next = match target {
+            Some((other, place)) if *step == "$ref" => {
+                if !other.is_empty() {
+                    file = other;
+                }
+                SCHEMAS.get(file).and_then(|whole| whole.pointer(place))
+            }
+            _ => schema.pointer(&format!("/{step}")),
+        };
+        schema = next.unwrap_or(&Value::Null);
+    }
+    (schema, because)
+}
+
+/// A code for programs, and a sentence for people.
+fn explain(keyword: &str, schema: &Value) -> (&'static str, String) {
+    let limit = &schema[keyword];
+    let plain = |value: &Value| value.as_str().map_or(value.to_string(), str::to_owned);
+    let count = |one: &str, many: &str| format!("{limit} {}", if limit == 1 { one } else { many });
+    match keyword {
+        _ if schema.is_null() => ("NOT_VALID", "breaks a rule of the contract".to_owned()),
+        "required" => ("MISSING", "is required".to_owned()),
+        "additionalProperties" => ("UNKNOWN_FIELD", "is not in the contract".to_owned()),
+        "type" => ("WRONG_TYPE", format!("has to be {}", kind(limit))),
+        "const" => ("UNKNOWN_VALUE", format!("has to be {}", plain(limit))),
+        "enum" => {
+            let values = limit.as_array().into_iter().flatten().map(plain);
+            let values = values.collect::<Vec<_>>().join(", ");
+            ("UNKNOWN_VALUE", format!("has to be one of: {values}"))
+        }
+        "pattern" if limit == NOT_BLANK => ("NOT_BLANK", "may not be blank".to_owned()),
+        "pattern" if limit == UUID => ("WRONG_FORM", "is not a uuid".to_owned()),
+        "pattern" if limit == TIMESTAMP => ("WRONG_FORM", "is not a timestamp".to_owned()),
+        "pattern" => {
+            // The `form` is alone with its pattern. Next to anything else, the description is a `doc`.
+            let alone = schema.as_object().is_some_and(|keys| keys.len() == 2);
+            let form = schema["description"].as_str().filter(|_| alone);
+            let form = form.map_or(String::new(), |form| format!(": {form}"));
+            ("WRONG_FORM", format!("has the wrong form{form}"))
+        }
+        "minLength" => {
+            let least = count("character", "characters");
+            ("TOO_SHORT", format!("needs at least {least}"))
+        }
+        "maxLength" => {
+            let most = count("character", "characters");
+            ("TOO_LONG", format!("may have at most {most}"))
+        }
+        "minItems" => {
+            let least = count("entry", "entries");
+            ("TOO_FEW", format!("needs at least {least}"))
+        }
+        "maxItems" => {
+            let most = count("entry", "entries");
+            ("TOO_MANY", format!("may have at most {most}"))
+        }
+        "uniqueItems" => ("NOT_UNIQUE", "has an entry twice".to_owned()),
+        "minimum" => ("TOO_SMALL", format!("may not be less than {limit}")),
+        "maximum" => ("TOO_LARGE", format!("may not be more than {limit}")),
+        "falseSchema" => ("DOES_NOT_FIT", "has to be left out".to_owned()),
+        _ => match limit["required"].as_array().map(Vec::as_slice) {
+            Some([Value::String(first), Value::String(second)]) if keyword == "not" => {
+                let text = format!("only one of `{first}` and `{second}` may have a value");
+                ("DOES_NOT_FIT", text)
+            }
+            _ => ("NOT_VALID", "breaks a rule of the contract".to_owned()),
+        },
+    }
+}
+
+/// A type of JSON Schema in words.
+fn kind(name: &Value) -> String {
+    let word = |name: &Value| match name.as_str().unwrap_or_default() {
+        "string" => "a text",
+        "integer" => "a whole number",
+        "number" => "a number",
+        "boolean" => "true or false",
+        "array" => "a list",
+        "object" => "an object",
+        _ => "null",
+    };
+    match name.as_array() {
+        Some(names) => names.iter().map(word).collect::<Vec<_>>().join(" or "),
+        None => word(name).to_owned(),
+    }
 }
 
 /// Reads any JSON and checks it, before its type is known.
 fn checked_json<'de, D: Deserializer<'de>>(
     deserializer: D,
+    name: &str,
     validator: &Validator,
 ) -> Result<Value, D::Error> {
     let record = Value::deserialize(deserializer)?;
-    check(validator, &record).map_err(D::Error::custom)?;
+    check(name, validator, &record).map_err(D::Error::custom)?;
     Ok(record)
 }
 
@@ -79,6 +250,16 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Object<D> {
 /// Serde also reads the value of an enum from an object, such as `{ "done": null }`. This takes a text.
 macro_rules! text {
     ($type:ident: $($value:literal => $variant:ident,)+) => {
+        impl $type {
+            /// The value as it is in the JSON.
+            #[must_use]
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $value,)+
+                }
+            }
+        }
+
         impl<'de> Deserialize<'de> for $type {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 match String::deserialize(deserializer)?.as_str() {
@@ -114,7 +295,7 @@ macro_rules! checked {
                 static VALIDATOR: LazyLock<Validator> =
                     LazyLock::new(|| validator(stringify!($type)));
                 let record = $fields::deserialize(Object(deserializer))?;
-                check(&VALIDATOR, &record).map_err(D::Error::custom)?;
+                check(stringify!($type), &VALIDATOR, &record).map_err(D::Error::custom)?;
                 Ok(record)
             }
         }
@@ -128,7 +309,7 @@ macro_rules! tagged {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 static VALIDATOR: LazyLock<Validator> =
                     LazyLock::new(|| validator(stringify!($type)));
-                let mut record = checked_json(deserializer, &VALIDATOR)?;
+                let mut record = checked_json(deserializer, stringify!($type), &VALIDATOR)?;
                 if let Value::Object(fields) = &mut record {
                     fields.remove($tag);
                 }
@@ -156,7 +337,7 @@ macro_rules! generic {
             fn deserialize<__D: Deserializer<'de>>(deserializer: __D) -> Result<Self, __D::Error> {
                 static VALIDATOR: LazyLock<Validator> =
                     LazyLock::new(|| validator(stringify!($type)));
-                let record = checked_json(deserializer, &VALIDATOR)?;
+                let record = checked_json(deserializer, stringify!($type), &VALIDATOR)?;
                 $fields::deserialize(record).map_err(__D::Error::custom)
             }
         }
@@ -170,7 +351,7 @@ macro_rules! one_of {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 static VALIDATOR: LazyLock<Validator> =
                     LazyLock::new(|| validator(stringify!($type)));
-                let record = checked_json(deserializer, &VALIDATOR)?;
+                let record = checked_json(deserializer, stringify!($type), &VALIDATOR)?;
                 match record.get($tag).and_then(Value::as_str) {
                     $($value => {
                         let record = $variant::deserialize(record).map_err(D::Error::custom)?;

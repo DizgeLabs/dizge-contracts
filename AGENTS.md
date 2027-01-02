@@ -9,6 +9,8 @@ TypeScript packages from them.
   `lib`; in it a folder for each part, such as `health`
 - `crates/contracts/`, `packages/`, `schemas/`: generated from them; only their folders `tests` are
   written by hand
+- `crates/contract-types/`: written by hand; the Rust types that all generated packages share, such as
+  `ErrorCode`. A new version means that every package has to be released again
 - `crates/generator/`: the program; `docs/development/how-it-works.md` says what each file does and why
 - `docs/`: one page for each thing a user wants to do; `docs/contracts/`: a folder for
   each contract

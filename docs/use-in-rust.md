@@ -47,7 +47,7 @@ fn main() -> Result<(), serde_json::Error> {
 
     let refused = serde_json::from_str::<RenameImageRequest>(r#"{ "name": "My Beach" }"#);
     let error = refused.unwrap_err().to_string();
-    assert_eq!(error, r#"/name: "My Beach" does not match "^[a-z0-9]+(-[a-z0-9]+)*$""#);
+    assert_eq!(error, "/name: WRONG_FORM: has the wrong form: small letters, digits and hyphens");
     Ok(())
 }
 ```
@@ -185,6 +185,30 @@ fn main() {
 }
 ```
 
+The error codes of all packages have one type, `ErrorCode`. So one function takes the codes of every contract,
+and also one that your service writes itself:
+
+```rust
+use dizge_contracts_images::errors::{ErrorCode, IMAGE_NOT_FOUND};
+use dizge_contracts_lib::errors::NOT_FOUND;
+
+const IMAGE_TOO_OLD: ErrorCode = ErrorCode { code: "IMAGE_TOO_OLD", status: 410 };
+
+fn status_line(error: ErrorCode) -> String {
+    format!("{} {}", error.status, error.code)
+}
+
+fn main() {
+    assert_eq!(status_line(IMAGE_NOT_FOUND), "404 IMAGE_NOT_FOUND");
+    assert_eq!(status_line(NOT_FOUND), "404 NOT_FOUND");
+    assert_eq!(status_line(IMAGE_TOO_OLD), "410 IMAGE_TOO_OLD");
+}
+```
+
+The operations have one type too, `Operation`. Both types are in the package `dizge-contract-types`. You rarely
+add it yourself, because each package has the type next to its constants, here `errors::ErrorCode`. Add it in
+code that works with every contract and has the package of none.
+
 The comment of an operation says what it answers. For `page of ImageDto`,
 [the JSON around the images](operations-events-and-errors.md#what-an-answer-holds) is not in this package.
 
@@ -197,7 +221,7 @@ The comment of an operation says what it answers. For `page of ImageDto`,
 | `integer`, `number` | `i64`, `f64` |
 | A list | `Vec` |
 | A type in a field of its own type | A `Box`: `Option<Box<ImageVersion>>` |
-| A list of allowed values | An `enum`. Without a name in the contract it is named after its type and field: `ResizeJobStatus`. |
+| A list of allowed values | An `enum`. Without a name in the contract it is named after its type and field: `ResizeJobStatus`. `as_str()` gives the text that is in the JSON. |
 | A type for unknown fields too, marked `open` | A field `rest` holds them. They are written again with the others. Writing fails when `rest` has a field that the contract names. |
 | Any JSON | `serde_json::Value` |
 | A name that Rust keeps for itself, such as `type` | `type_` |
@@ -205,22 +229,67 @@ The comment of an operation says what it answers. For `page of ImageDto`,
 
 ## When JSON is refused
 
+There are two kinds of errors. The first comes from serde, the library that reads the JSON. It is about the
+shape: a field is missing or unknown, or has another type. It stops at the first mistake.
+
 | The error says | It means |
 |---|---|
 | ``unknown field `nmae`, expected `name` or `note` at line 1 column 8`` | The contract has no such field. Most often the two sides use [different versions](change-a-contract.md). |
 | ``missing field `name` at line 1 column 2`` | The field is missing. |
 | ``unknown variant `lost`, expected one of `too-large`, ...`` | The contract has no such value. Again, often a different version. |
 | `invalid type: null, expected a string at line 1 column 12` | The field is there, but may not be null. |
-| `/name: "My Beach" does not match "^[a-z0-9]..."` | A limit or a form of the contract. The part before the colon is the place: `/name` is the field `name`. |
-| `: "fileName" is a required property` | A field is missing too, in an object that is [one of several types](one-of-several-types.md), or because [another field](rules-between-fields.md) requires it. Nothing stands before the colon, so the place is the object itself. |
-| `/position: False schema does not allow 3` | Leave `position` out. It does not go together with what [another field](rules-between-fields.md) says. |
-| `/finishedAt: null is not of type "string"` | The field may be null, but not together with what [another field](rules-between-fields.md) says. |
 
-- The errors with a line and a column stop at the first mistake. The others name every mistake, one on
-  each line.
+The second kind comes from the rules of the contract. It names every mistake of an object, each on a line of its
+own. A line has three parts, with `: ` between them:
+
+```text
+/name: WRONG_FORM: has the wrong form: small letters, digits and hyphens
+/caption: TOO_SHORT: needs at least 3 characters
+```
+
+1. **The place.** `/name` is the field `name`, and `/tags/1` the second entry of `tags`. Nothing stands there when
+   it is about the object itself.
+2. **A code for programs.** It stays the same when the sentence gets better. All of them are in
+   [the contract `lib`](contracts/lib/http.md#the-codes-of-a-value), as the type `RuleCode`.
+3. **A sentence for people.** When it ends with ``because of `status` ``, the value is fine on its own, but not
+   together with [what the field `status` says](rules-between-fields.md).
+
+Good to know:
+
+- **Only the errors of serde repeat the value**, as `lost` in the table. It may be long or a password, so think
+  before you show such an error or write it to a log.
+- In an object that is [one of several types](one-of-several-types.md), a missing or unknown field is an error of
+  the second kind too: `/fileName: MISSING: is required`.
 - In an object inside another one, the place begins at the inner object. A wrong `width` of a size is
   `/width`, not `/sizes/0/width`.
 - `3.0` is refused where the contract says `integer`, although JavaScript accepts it.
+
+To take the lines apart, look at how the text begins. Only the second kind begins with `/` or `:`. `serde_json`
+may add a position after the last line, such as ` at line 1 column 51`, and that is no part of the sentence:
+
+```rust
+use dizge_contracts_images::UpdateImageRequest;
+
+/// The place, the code and the sentence of each mistake.
+fn mistakes(error: &str) -> Vec<(&str, &str, &str)> {
+    if !error.starts_with(['/', ':']) {
+        return vec![];
+    }
+    let error = error.rsplit_once(" at line ").map_or(error, |(lines, _)| lines);
+    let parts = error.lines().filter_map(|line| {
+        let (place, rest) = line.split_once(": ")?;
+        let (code, sentence) = rest.split_once(": ")?;
+        Some((place, code, sentence))
+    });
+    parts.collect()
+}
+
+fn main() {
+    let refused = serde_json::from_str::<UpdateImageRequest>(r#"{ "caption": "ab" }"#);
+    let error = refused.unwrap_err().to_string();
+    assert_eq!(mistakes(&error), [("/caption", "TOO_SHORT", "needs at least 3 characters")]);
+}
+```
 
 **One gap to know:** the check belongs to objects. A type that is only a text, such as `ImageName`, is a
 plain `String` in Rust. Read on its own, outside of an object, it is not checked.

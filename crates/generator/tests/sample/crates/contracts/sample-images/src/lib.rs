@@ -370,12 +370,7 @@ impl OddNames {
 }
 
 pub mod operations {
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub struct Operation {
-        pub method: &'static str,
-        /// It starts at the base URL of the service.
-        pub path: &'static str,
-    }
+    pub use dizge_contract_types::Operation;
 
     /// `returns: list of Folder`
     pub const LIST_FOLDERS: Operation = Operation {
@@ -429,12 +424,7 @@ pub mod operations {
 }
 
 pub mod errors {
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub struct ErrorCode {
-        pub code: &'static str,
-        /// The HTTP status of the answer.
-        pub status: u16,
-    }
+    pub use dizge_contract_types::ErrorCode;
 
     /// No image has this id.
     pub const IMAGE_NOT_FOUND: ErrorCode = ErrorCode {
