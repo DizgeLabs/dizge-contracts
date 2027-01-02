@@ -8,6 +8,8 @@ FieldError:
     field:
       type: string
       notBlank: true
-      doc: Which value, such as `body.size` or `query.page`. It is `body` when the body cannot be read.
+      doc: >
+        Which value, such as `body.size`. It begins with `body`, `query`, `path` or `header`. It is only
+        this place when the mistake does not belong to one value, such as `body` when the body cannot be read.
     code: { type: Code | null, doc: "What is wrong, for programs: a `RuleCode`, or a code of the service." }
     message: { type: string, notBlank: true, doc: For people. }

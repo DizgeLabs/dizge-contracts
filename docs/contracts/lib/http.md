@@ -1,4 +1,4 @@
-# What a service answers
+# Requests and answers over HTTP
 
 Every service answers requests over HTTP, one with images and another with search hits. What is around them is
 the same everywhere, so a program that talks to many services reads all of them in one way:
@@ -9,7 +9,10 @@ the same everywhere, so a program that talks to many services reads all of them 
 | asks for a list | [`PagedResponse`](#one-page-of-a-list) |
 | is refused, or something breaks | [`ErrorResponse`](#an-error) |
 
-> This part needs version `0.0.2` of the package, or a newer one.
+A request has something in common too: a header that says [who is asking](#who-is-asking).
+
+> This part needs version `0.0.2` of the package, or a newer one. The header and the codes for 401, 403 and 503
+> need `0.0.4`.
 
 ## One value
 
@@ -108,9 +111,28 @@ In Rust this `context` is a `ValidationFailure`, and each mistake in `fieldError
 
 | Field | What it holds |
 |---|---|
-| `field` | Which value: where it is in the request, then its name, such as `body.size` or `query.page`. It is only `body` when the body cannot be read at all. |
+| `field` | Which value: [where it is in the request, then its name](#where-the-value-is), such as `body.size` |
 | `code` | What is wrong with it, for programs, or `null`. It is [one of these](#the-codes-of-a-value), or one that the service adds. |
 | `message` | What is wrong with it, for people |
+
+### Where the value is
+
+`field` begins with one of four places:
+
+| Place | The value is in | For example |
+|---|---|---|
+| `body` | the JSON that was sent | `body.size` |
+| `query` | the address, after the `?` | `query.page` |
+| `path` | the address, before the `?` | `path.id` |
+| `header` | a header of the request | `header.idempotency-key` |
+
+It is only the place, such as `body`, when the mistake does not belong to one value:
+
+- The body cannot be read at all.
+- Two fields have a value, and [only one of them may](../../rules-between-fields.md#at-most-one-of-several-fields).
+  Either of them could be the wrong one. In other rules between fields, it is clear which field is wrong, and
+  `field` names it.
+- The service does not know which value is wrong, for example in an address with two of them. Then it is `path`.
 
 ### The codes of a value
 
@@ -152,20 +174,36 @@ fn main() {
 
 ### The codes
 
-These codes can come from any service. They are about the request itself, not about what the service does:
+These codes can come from any service, whatever it does:
 
 | Status | Code | When |
 |---|---|---|
+| 401 | `UNAUTHENTICATED` | It is not clear [who is asking](#who-is-asking): the request does not say it, or what it says is not valid. |
+| 403 | `FORBIDDEN` | It is clear who is asking, but this person may not do this. |
 | 404 | `NOT_FOUND` | There is no such address. |
 | 405 | `METHOD_NOT_ALLOWED` | The address is there, but not for this method, such as `DELETE`. |
 | 413 | `BODY_TOO_LARGE` | The body of the request is larger than allowed. |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | The body of the request was not sent as JSON. |
 | 422 | `VALIDATION_ERROR` | A value breaks a rule, or the body cannot be read. |
-| 500 | `INTERNAL_ERROR` | Something unexpected went wrong. The `context` is always `null`. |
+| 500 | `INTERNAL_ERROR` | Something unexpected went wrong. |
+| 503 | `UNAVAILABLE` | The service cannot do this right now. Trying again a little later may help. |
+
+With 401, 403, 500 and 503, the `context` of these codes is always `null`.
 
 **Each service has more codes**, such as `IMAGE_NOT_FOUND`, in
 [its own contract](../../operations-events-and-errors.md#errors). So whoever reads an error needs an answer to a
 code that is new to them.
+
+Some cases where more than one code seems to fit:
+
+- **401 or 403?** When logging in again can help, it is 401. When it cannot, it is 403.
+- **The login cannot be checked right now.** Some services check the login themselves, and have to ask the system
+  that it comes from. When they cannot reach it, the answer is 503 and not 401. A program that gets a 401 logs the
+  person out, although nothing is wrong with the login.
+- **Nobody should learn that the image exists.** A 403 would give it away. So the service may answer with a 404 and
+  its own code, such as `IMAGE_NOT_FOUND`.
+- **The service knows the reason better.** It may use a code of its own with the same status, such as 403
+  `IMAGE_LOCKED`.
 
 ### Where it differs from the standard
 
@@ -173,6 +211,34 @@ code that is new to them.
   and here `code` does its work.
 - **A field with a wrong value is refused**, such as a `status` that is a text. The standard asks to ignore such
   a field. What a service writes with the package is not affected.
+
+## Who is asking
+
+Most services do not check a login themselves. A program in front of them does it, the *gateway*. Every request from
+outside goes through it first. When the login is right, the gateway writes the id of the person into a header, and
+passes the request on to the service:
+
+```text
+x-user-id: 0190b0c8-7a3e-7cc2-9f0b-3a5d1c2e4f60
+```
+
+The id is a UUID. In Rust, the name of the header is `headers::X_USER_ID`. The package has only the name, so
+[the service checks the value](../../operations-events-and-errors.md#headers).
+
+What a service does with it:
+
+- **It answers with 401 `UNAUTHENTICATED` when it needs the id and cannot use it.** The header is not there, it is
+  empty, it is not a UUID, or it is there twice. This is no 422, because the header was written by the gateway and
+  not by the one who asks.
+- **It sends the header on.** When it asks another service for the same person, that request has the same header with
+  the same value.
+
+Anyone can write a header. So the id can be trusted only when both of these are true:
+
+- **The gateway removes every `x-user-id` that comes from outside**, also where no login is needed. Otherwise
+  anyone could pretend to be someone else.
+- **Only the gateway and the other services can reach the service.** Whoever gets around the gateway can write any
+  id.
 
 ## In Rust
 
@@ -225,7 +291,7 @@ fn main() {
 `rest` holds the fields that the contract does not name. A service that writes an error leaves it empty.
 
 A service answers with its own codes and with [those of `lib`](#the-codes). Since version `0.0.3` of this
-package, all of them have [one type](../../use-in-rust.md#operations-errors-and-events). So you can write one
+package, all of them have [one type](../../use-in-rust.md#operations-errors-events-and-headers). So you can write one
 function that takes an `ErrorCode` and fills the answer.
 
 Whoever reads an error looks at its code first, and then knows what the `context` is:
@@ -266,7 +332,7 @@ Reading, writing and the errors of the package itself are the same for all contr
 
 ## What the service has to do
 
-The contract describes the JSON, and nothing around it. The package does not notice when one of these is wrong:
+The contract describes the JSON and the name of the header. The package does not notice when one of these is wrong:
 
 - The numbers of a `page` fit together, and `data` has no more values than `size`.
 - An error is sent with the `Content-Type` that the standard asks for, `application/problem+json`. The other
@@ -274,6 +340,7 @@ The contract describes the JSON, and nothing around it. The package does not not
 - The `status` of an error is the HTTP status that the answer really has, and `title` is the name of that
   status.
 - The `context` of a `VALIDATION_ERROR` is a `ValidationFailure`.
+- The `x-user-id` of a request is there once, and it is a UUID.
 
 ---
 
@@ -282,7 +349,8 @@ The YAML of it: [DataResponse.yaml](../../../contracts/lib/http/types/DataRespon
 [ErrorResponse.yaml](../../../contracts/lib/http/types/ErrorResponse.yaml),
 [ValidationFailure.yaml](../../../contracts/lib/http/types/ValidationFailure.yaml),
 [RuleCode.yaml](../../../contracts/lib/http/types/RuleCode.yaml),
-[shared.yaml](../../../contracts/lib/http/types/shared.yaml) and
-[errors.yaml](../../../contracts/lib/http/errors.yaml).
+[shared.yaml](../../../contracts/lib/http/types/shared.yaml),
+[errors.yaml](../../../contracts/lib/http/errors.yaml) and
+[headers.yaml](../../../contracts/lib/http/headers.yaml).
 
 Back to [the contract `lib`](README.md)

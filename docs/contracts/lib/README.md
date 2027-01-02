@@ -14,7 +14,7 @@ Each topic is a part of the contract, with a page of its own:
 | Part | What it describes |
 |---|---|
 | [`health`](health.md) | How a service is, and the result of each of its checks |
-| [`http`](http.md) | What a service answers over HTTP: one value, one page of a list, or an error |
+| [`http`](http.md) | What a service answers over HTTP: one value, one page of a list, or an error. And the header that says who is asking. |
 
 ## Who uses it
 
@@ -35,5 +35,5 @@ All parts are in one package, `dizge-contracts-lib`. It is for Rust only, so a w
 
 ---
 
-Next: [the health of a service](health.md) or [what a service answers](http.md). The YAML is in
+Next: [the health of a service](health.md) or [requests and answers over HTTP](http.md). The YAML is in
 [contracts/lib](../../../contracts/lib). Back to [all pages](../../README.md)

@@ -1,0 +1,5 @@
+x-user-id:
+  doc: |
+    The person who is logged in. The gateway writes it after it has checked the login, and removes one that
+    comes from outside. A service that asks another one for this person sends it on.
+  type: uuid

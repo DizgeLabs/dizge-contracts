@@ -1,3 +1,7 @@
+401:
+  UNAUTHENTICATED: It is not clear who is asking. Logging in again may help. The context is always null.
+403:
+  FORBIDDEN: This person may not do this. Logging in again does not help. The context is always null.
 404:
   NOT_FOUND: There is no such address.
 405:
@@ -10,3 +14,5 @@
   VALIDATION_ERROR: A value breaks a rule, or the body cannot be read. The context is a `ValidationFailure`.
 500:
   INTERNAL_ERROR: Something unexpected went wrong. The context is always null.
+503:
+  UNAVAILABLE: The service cannot do this right now. Trying again a little later may help. The context is always null.
