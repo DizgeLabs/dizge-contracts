@@ -1,6 +1,6 @@
 //! What a service answers when all is well: one value, or one page of a list.
 
-use dizge_contracts_lib::{DataResponse, PageInfo, PagedResponse};
+use dizge_contracts_lib::{Checked, DataResponse, PageInfo, PagedResponse};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -145,4 +145,41 @@ fn a_page_that_breaks_a_rule_is_refused() {
         let answer = json!({ "data": data, "page": page() });
         assert!(read::<PagedResponse<Value>>(&answer).is_err(), "{data}");
     }
+}
+
+/// An answer that stays inside of the program is checked as well, with what the service put into it.
+#[test]
+fn an_answer_is_checked_with_its_value() {
+    /// No JSON could hold it on the way.
+    struct Large(u128);
+
+    impl Checked for Large {
+        fn check(&self) -> Result<(), String> {
+            if self.0 == u128::MAX {
+                return Ok(());
+            }
+            Err("/number: TOO_SMALL: is not the largest".to_owned())
+        }
+    }
+
+    let page = |number| PageInfo {
+        number,
+        size: 2,
+        total: 5,
+        total_pages: 3,
+    };
+    let data = Large(u128::MAX);
+    assert_eq!(DataResponse { data }.check(), Ok(()));
+    let answer = PagedResponse {
+        data: vec![Large(u128::MAX), Large(1)],
+        page: page(0),
+    };
+    assert_eq!(
+        answer.check(),
+        Err([
+            "/data/1/number: TOO_SMALL: is not the largest",
+            "/page/number: TOO_SMALL: may not be less than 1",
+        ]
+        .join("\n"))
+    );
 }

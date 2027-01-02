@@ -6,6 +6,7 @@
 
 mod read;
 
+pub use dizge_contract_types::Checked;
 pub use read::schemas;
 
 /// What one check found, such as the one of the database.

@@ -36,21 +36,32 @@ static REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
     registry.expect("the schemas are valid")
 });
 
-fn validator(name: &str) -> Validator {
-    let place = format!("json-schema:///{FILE}#/$defs/{name}");
-    let options = jsonschema::options().with_registry(&REGISTRY);
-    let validator = options.build(&json!({ "$ref": place }));
-    validator.expect("the schema is valid")
+/// One for each type. It is made when the type is checked for the first time.
+static VALIDATORS: LazyLock<BTreeMap<&str, std::sync::OnceLock<Validator>>> = LazyLock::new(|| {
+    let types = SCHEMAS[FILE]["$defs"].as_object().into_iter().flatten();
+    let types = types.map(|(name, _)| (name.as_str(), std::sync::OnceLock::new()));
+    types.collect()
+});
+
+fn validator(name: &str) -> &'static Validator {
+    VALIDATORS[name].get_or_init(|| {
+        let place = format!("json-schema:///{FILE}#/$defs/{name}");
+        let options = jsonschema::options().with_registry(&REGISTRY);
+        let validator = options.build(&json!({ "$ref": place }));
+        validator.expect("the schema is valid")
+    })
 }
 
 /// Writes a line for each mistake: where it is, a code for programs and a sentence for people. The value
 /// is not in it, because it may be long or a secret.
-fn check(name: &str, validator: &Validator, record: &impl Serialize) -> Result<(), String> {
+fn check(name: &str, record: &impl Serialize) -> Result<(), String> {
     use std::collections::HashSet;
 
-    let record = serde_json::to_value(record).map_err(|error| error.to_string())?;
+    // Code can fill a type with something that JSON cannot have, such as the same field twice.
+    let record = serde_json::to_value(record);
+    let record = record.map_err(|error| format!(": NOT_VALID: {error}"))?;
     let mut problems = Vec::new();
-    for error in validator.iter_errors(&record) {
+    for error in validator(name).iter_errors(&record) {
         let (schema, because) = broken(name, &error);
         let keyword = error.kind().keyword();
         for place in places(&error) {
@@ -76,6 +87,23 @@ fn check(name: &str, validator: &Validator, record: &impl Serialize) -> Result<(
         if written.insert(line.clone()) {
             lines.push(line);
         }
+    }
+    if lines.is_empty() {
+        return Ok(());
+    }
+    Err(lines.join("\n"))
+}
+
+/// Adds the mistakes in the fields that are checked on their own, with the place of the field in front.
+fn with_fields(
+    own: Result<(), String>,
+    fields: &[(&str, Result<(), String>)],
+) -> Result<(), String> {
+    let mut lines = Vec::from_iter(own.err());
+    for (place, found) in fields {
+        let found = found.as_ref().err().into_iter();
+        let found = found.flat_map(|found| found.lines());
+        lines.extend(found.map(|line| format!("{place}{line}")));
     }
     if lines.is_empty() {
         return Ok(());
@@ -213,13 +241,9 @@ fn kind(name: &Value) -> String {
 }
 
 /// Reads any JSON and checks it, before its type is known.
-fn checked_json<'de, D: Deserializer<'de>>(
-    deserializer: D,
-    name: &str,
-    validator: &Validator,
-) -> Result<Value, D::Error> {
+fn checked_json<'de, D: Deserializer<'de>>(deserializer: D, name: &str) -> Result<Value, D::Error> {
     let record = Value::deserialize(deserializer)?;
-    check(name, validator, &record).map_err(D::Error::custom)?;
+    check(name, &record).map_err(D::Error::custom)?;
     Ok(record)
 }
 
@@ -261,6 +285,13 @@ macro_rules! text {
             }
         }
 
+        /// Rust has no other values than those of the contract.
+        impl Checked for $type {
+            fn check(&self) -> Result<(), String> {
+                Ok(())
+            }
+        }
+
         impl<'de> Deserialize<'de> for $type {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 match String::deserialize(deserializer)?.as_str() {
@@ -289,14 +320,25 @@ macro_rules! rest {
     };
 }
 
+/// The JSON that serde writes from a value has all that the schema asks for, also the tag.
+macro_rules! by_schema {
+    ($type:ident) => {
+        impl Checked for $type {
+            fn check(&self) -> Result<(), String> {
+                check(stringify!($type), self)
+            }
+        }
+    };
+}
+
 macro_rules! checked {
     ($type:ident $fields:ident) => {
+        by_schema! { $type }
+
         impl<'de> Deserialize<'de> for $type {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                static VALIDATOR: LazyLock<Validator> =
-                    LazyLock::new(|| validator(stringify!($type)));
                 let record = $fields::deserialize(Object(deserializer))?;
-                check(stringify!($type), &VALIDATOR, &record).map_err(D::Error::custom)?;
+                check(stringify!($type), &record).map_err(D::Error::custom)?;
                 Ok(record)
             }
         }
@@ -306,11 +348,11 @@ macro_rules! checked {
 /// The struct does not have the tag, so the tag is checked and taken out before serde fills it.
 macro_rules! tagged {
     ($type:ident $fields:ident $tag:literal) => {
+        by_schema! { $type }
+
         impl<'de> Deserialize<'de> for $type {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                static VALIDATOR: LazyLock<Validator> =
-                    LazyLock::new(|| validator(stringify!($type)));
-                let mut record = checked_json(deserializer, stringify!($type), &VALIDATOR)?;
+                let mut record = checked_json(deserializer, stringify!($type))?;
                 if let Value::Object(fields) = &mut record {
                     fields.remove($tag);
                 }
@@ -320,9 +362,16 @@ macro_rules! tagged {
     };
 }
 
-/// The contract has no rule for what is around the `T`, so serde alone reads it.
+/// The contract has no rule for what is around the `T`, so serde alone reads it. The fields that are named
+/// have rules of their own.
 macro_rules! plain {
-    ($type:ident<$of:ident> $fields:ident) => {
+    ($type:ident<$of:ident> $fields:ident $($place:literal $field:ident)*) => {
+        impl<$of: Checked> Checked for $type<$of> {
+            fn check(&self) -> Result<(), String> {
+                with_fields(Ok(()), &[$(($place, self.$field.check())),*])
+            }
+        }
+
         impl<'de, $of: Deserialize<'de>> Deserialize<'de> for $type<$of> {
             fn deserialize<__D: Deserializer<'de>>(deserializer: __D) -> Result<Self, __D::Error> {
                 $fields::deserialize(Object(deserializer))
@@ -331,14 +380,20 @@ macro_rules! plain {
     };
 }
 
-/// The schema checks everything around the `T`. The type that the code chose reads the `T` itself.
+/// The schema checks everything around the `T`. The type that the code chose reads and checks the `T`
+/// itself, in the fields that are named.
 macro_rules! generic {
-    ($type:ident<$of:ident> $fields:ident) => {
+    ($type:ident<$of:ident> $fields:ident $($place:literal $field:ident)*) => {
+        impl<$of: Serialize + Checked> Checked for $type<$of> {
+            fn check(&self) -> Result<(), String> {
+                let own = check(stringify!($type), self);
+                with_fields(own, &[$(($place, self.$field.check())),*])
+            }
+        }
+
         impl<'de, $of: Deserialize<'de>> Deserialize<'de> for $type<$of> {
             fn deserialize<__D: Deserializer<'de>>(deserializer: __D) -> Result<Self, __D::Error> {
-                static VALIDATOR: LazyLock<Validator> =
-                    LazyLock::new(|| validator(stringify!($type)));
-                let record = checked_json(deserializer, stringify!($type), &VALIDATOR)?;
+                let record = checked_json(deserializer, stringify!($type))?;
                 $fields::deserialize(record).map_err(__D::Error::custom)
             }
         }
@@ -348,11 +403,11 @@ macro_rules! generic {
 /// Reads the type that the tag names.
 macro_rules! one_of {
     ($type:ident $tag:literal: $($value:pat => $variant:ident,)+) => {
+        by_schema! { $type }
+
         impl<'de> Deserialize<'de> for $type {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                static VALIDATOR: LazyLock<Validator> =
-                    LazyLock::new(|| validator(stringify!($type)));
-                let record = checked_json(deserializer, stringify!($type), &VALIDATOR)?;
+                let record = checked_json(deserializer, stringify!($type))?;
                 match record.get($tag).and_then(Value::as_str) {
                     $($value => {
                         let record = $variant::deserialize(record).map_err(D::Error::custom)?;
@@ -449,7 +504,7 @@ struct DataResponse_<T> {
     #[serde(deserialize_with = "Deserialize::deserialize")]
     pub data: T,
 }
-plain! { DataResponse<T> DataResponse_ }
+plain! { DataResponse<T> DataResponse_ "/data" data }
 
 #[derive(Deserialize)]
 #[serde(remote = "ErrorResponse")]
@@ -479,7 +534,7 @@ struct PagedResponse_<T> {
     #[serde(deserialize_with = "Deserialize::deserialize")]
     pub page: PageInfo,
 }
-plain! { PagedResponse<T> PagedResponse_ }
+plain! { PagedResponse<T> PagedResponse_ "/data" data "/page" page }
 
 #[derive(Deserialize)]
 #[serde(remote = "PageInfo", deny_unknown_fields)]
