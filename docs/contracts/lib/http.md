@@ -97,8 +97,8 @@ A request can have several mistakes at once. An error with the code `VALIDATION_
   "code": "VALIDATION_ERROR",
   "context": {
     "fieldErrors": [
-      { "field": "body.size", "code": null, "message": "must be at least 1" },
-      { "field": "query.page", "code": "NOT_A_NUMBER", "message": "must be a number" }
+      { "field": "body.size", "code": "TOO_SMALL", "message": "may not be less than 1" },
+      { "field": "query.page", "code": "WRONG_TYPE", "message": "has to be a whole number" }
     ]
   }
 }
@@ -109,8 +109,46 @@ In Rust this `context` is a `ValidationFailure`, and each mistake in `fieldError
 | Field | What it holds |
 |---|---|
 | `field` | Which value: where it is in the request, then its name, such as `body.size` or `query.page`. It is only `body` when the body cannot be read at all. |
-| `code` | What is wrong with it, for programs, or `null`. It is written like the `code` of the error. |
+| `code` | What is wrong with it, for programs, or `null`. It is [one of these](#the-codes-of-a-value), or one that the service adds. |
 | `message` | What is wrong with it, for people |
+
+### The codes of a value
+
+A website can use these codes to show a mistake in the language of its reader. They are the type `RuleCode`:
+
+| Code | The value | In the contract |
+|---|---|---|
+| `MISSING` | is not there | a field without `?` |
+| `UNKNOWN_FIELD` | is in a field that the contract does not have | |
+| `WRONG_TYPE` | is something else, such as a text where a number belongs | `type` |
+| `UNKNOWN_VALUE` | is not in the list of allowed values | `enum`, `tag` |
+| `NOT_BLANK` | is empty or has only white space | `notBlank` |
+| `TOO_SHORT`, `TOO_LONG` | has too few or too many characters | `minLength`, `maxLength` |
+| `WRONG_FORM` | is written in another way, such as a date without a time zone | `pattern`, `uuid`, `timestamp` |
+| `TOO_SMALL`, `TOO_LARGE` | is below or above its limit | `min`, `max` |
+| `TOO_FEW`, `TOO_MANY` | is a list with too few or too many entries | `minItems`, `maxItems` |
+| `NOT_UNIQUE` | is a list that has an entry twice | `unique` |
+| `DOES_NOT_FIT` | does not go together with another field | `when`, `atMostOne` |
+| `NOT_VALID` | breaks a rule that has no code of its own | `schema` |
+
+Since version `0.0.3`, the Rust packages of all contracts write these codes
+[when they refuse JSON](../../use-in-rust.md#when-json-is-refused). So a service does not have to find out what is
+wrong with a value. It takes the code and the sentence from the error of the package.
+
+For a mistake that the service finds itself, `as_str()` gives the text of a code:
+
+```rust
+use dizge_contracts_lib::{FieldError, RuleCode};
+
+fn main() {
+    let mistake = FieldError {
+        field: "query.page".into(),
+        code: Some(RuleCode::TooLarge.as_str().into()),
+        message: "there are only 3 pages".into(),
+    };
+    assert_eq!(mistake.code.as_deref(), Some("TOO_LARGE"));
+}
+```
 
 ### The codes
 
@@ -214,11 +252,11 @@ fn main() -> Result<(), serde_json::Error> {
             "detail": "The request breaks a rule",
             "code": "VALIDATION_ERROR",
             "context": {
-                "fieldErrors": [{ "field": "body.size", "code": null, "message": "must be at least 1" }]
+                "fieldErrors": [{ "field": "body.size", "code": "TOO_SMALL", "message": "may not be less than 1" }]
             }
         }"#,
     )?;
-    assert_eq!(explain(&error)?, "body.size must be at least 1");
+    assert_eq!(explain(&error)?, "body.size may not be less than 1");
     Ok(())
 }
 ```
@@ -243,6 +281,7 @@ The YAML of it: [DataResponse.yaml](../../../contracts/lib/http/types/DataRespon
 [PagedResponse.yaml](../../../contracts/lib/http/types/PagedResponse.yaml),
 [ErrorResponse.yaml](../../../contracts/lib/http/types/ErrorResponse.yaml),
 [ValidationFailure.yaml](../../../contracts/lib/http/types/ValidationFailure.yaml),
+[RuleCode.yaml](../../../contracts/lib/http/types/RuleCode.yaml),
 [shared.yaml](../../../contracts/lib/http/types/shared.yaml) and
 [errors.yaml](../../../contracts/lib/http/errors.yaml).
 

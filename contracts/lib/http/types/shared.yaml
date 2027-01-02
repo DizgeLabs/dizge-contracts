@@ -2,5 +2,6 @@ Code:
   doc: For programs. Each service adds its own codes, so one that is not in the list is fine too.
   type: string
   pattern: "^[A-Z][A-Z0-9_]*$"
+  form: capital letters, digits and underscores, with a letter first
   valid: [IMAGE_NOT_FOUND, HTTP2_REQUIRED]
   invalid: [image.not_found, IMAGE-NOT-FOUND, 9_LIVES, ""]

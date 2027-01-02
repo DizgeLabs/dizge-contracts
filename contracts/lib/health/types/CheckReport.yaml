@@ -4,6 +4,7 @@ CheckReport:
     name:
       type: string
       pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+      form: small letters, digits and hyphens
       valid: [postgres, redis-cache]
       invalid: [Redis_Cache, redis-, redis cache]
     scope: HealthScope

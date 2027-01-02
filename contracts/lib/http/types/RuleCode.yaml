@@ -1,0 +1,20 @@
+RuleCode:
+  doc: |
+    The rules of a contract that a value can break, as the `code` of a `FieldError`.
+    The Rust packages of all contracts write these codes when they refuse JSON.
+  enum:
+    MISSING: The field is not there.
+    UNKNOWN_FIELD: The contract has no such field.
+    WRONG_TYPE: It is something else, such as a text where a number belongs.
+    UNKNOWN_VALUE: It is not in the list of allowed values.
+    NOT_BLANK: The text is empty or has only white space.
+    TOO_SHORT: The text has too few characters.
+    TOO_LONG: The text has too many characters.
+    WRONG_FORM: The text is written in another way, such as a date without a time zone.
+    TOO_SMALL: The number is below its limit.
+    TOO_LARGE: The number is above its limit.
+    TOO_FEW: The list has too few entries.
+    TOO_MANY: The list has too many entries.
+    NOT_UNIQUE: The list has an entry twice.
+    DOES_NOT_FIT: It does not go together with another field.
+    NOT_VALID: It breaks a rule that has no code of its own.
