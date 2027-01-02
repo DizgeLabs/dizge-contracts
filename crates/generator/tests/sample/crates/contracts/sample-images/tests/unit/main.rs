@@ -2,6 +2,7 @@
 
 mod agreement;
 mod api;
+mod checked;
 mod records;
 mod rules;
 mod unions;

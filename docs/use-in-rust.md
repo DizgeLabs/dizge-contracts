@@ -57,7 +57,8 @@ like `page=2` with `serde_urlencoded`.
 
 To write, fill the struct and call `serde_json::to_string`. **What you write is not checked.** Rust makes
 sure that every field is filled, but not that a name fits its pattern, or that a job which is done has an
-end. The one who reads it gets the error.
+end. The one who reads it gets the error. When nobody reads it, because the value never becomes JSON, it can be
+[checked in Rust](#check-a-value-without-json).
 
 ## Absent and null
 
@@ -296,6 +297,61 @@ fn main() {
 
 **One gap to know:** the check belongs to objects. A type that is only a text, such as `ImageName`, is a
 plain `String` in Rust. Read on its own, outside of an object, it is not checked.
+
+## Check a value without JSON
+
+**If you write a service, you do not need this.** Reading JSON checks everything already. This is for a library that
+connects services.
+
+Two services can run in one program, and call each other with the types of a contract directly. No JSON is written or
+read on the way, so nothing looks at the rules. The library that passes the call on can do it, in one place for all
+services. Every `struct` and `enum` of a contract has the trait `Checked` for that:
+
+```rust
+use dizge_contracts_images::{Checked, ImageResizedData, ImageSize, ImageSizeFormat, RenameImageRequest};
+
+/// Passes a request on to another service in the same program.
+fn ask<T: Checked>(request: T) -> Result<T, String> {
+    request.check()?;
+    Ok(request)
+}
+
+fn main() {
+    let request = RenameImageRequest { name: "My Beach".into(), note: None };
+    let error = ask(request).unwrap_err();
+    assert_eq!(error, "/name: WRONG_FORM: has the wrong form: small letters, digits and hyphens");
+
+    let size = ImageSize {
+        width: 0,
+        height: 480,
+        scale: 1.0,
+        format: ImageSizeFormat::Png,
+        public: true,
+        colors: None,
+    };
+    let data = ImageResizedData { image_id: "9".into(), sizes: vec![size] };
+    let error = ask(data).unwrap_err();
+    assert_eq!(
+        error,
+        "/imageId: WRONG_FORM: is not a uuid\n/sizes/0/width: TOO_SMALL: may not be less than 1"
+    );
+}
+```
+
+The trait is the same in every package, so this function takes the types of every contract. A library that has the
+package of none finds it in `dizge-contract-types`.
+
+The lines are those of [JSON that is refused](#when-json-is-refused), with one difference: **the place begins at the
+value that you check**, also for a mistake in an object inside of it. And all of these mistakes are named at once.
+Reading stops at the first inner object that is wrong, and its place begins there, here with `/width`.
+
+- **[A type with a `<T>`](#a-type-with-a-t)** is checked together with what you put into it, so your type needs
+  `Checked` too. The types of a contract have it, and so has a list or an `Option` of them. For a type of your own,
+  write the trait yourself. When it has no rules, `check` returns `Ok(())`.
+- **A text or a number alone cannot be checked**, and the code does not compile. A type such as `ImageName` is a
+  plain `String` in Rust, which does not know its rules. In an object, it is checked.
+- **A value that cannot become JSON is refused**, such as an open type with a known field in `rest`:
+  ``: NOT_VALID: `camera` is in `rest`, but the contract names it``.
 
 ## The JSON Schemas
 

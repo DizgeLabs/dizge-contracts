@@ -64,6 +64,7 @@ image.resized: { data: ResizedData, subject: imageId, doc: Not cut., fields: { i
 
 mod read;
 
+pub use dizge_contract_types::Checked;
 pub use read::schemas;
 
 /// One image.
@@ -229,6 +230,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+dizge-contract-types.workspace = true
 dizge-contracts-paint = { path = "../paint", version = "2.3.4" }
 jsonschema = { version = "0.68", default-features = false }
 serde = { version = "1", features = ["derive"] }
@@ -238,25 +240,6 @@ serde_json = "1"
 workspace = true
 "#
     );
-}
-
-#[test]
-fn only_a_package_with_constants_needs_their_types() {
-    let errors = ("errors", ERRORS);
-    let operations = ("operations", OPERATIONS);
-    let needed = "[dependencies]\ndizge-contract-types.workspace = true\njsonschema";
-
-    for (files, expected) in [
-        (&[][..], false),
-        (&[errors], true),
-        (&[operations], true),
-        (&[errors, operations], true),
-        (&[("headers", HEADERS)], false),
-    ] {
-        let manifest = contract("images", files).rust_manifest(&Contracts::new());
-        assert_eq!(manifest.contains(needed), expected, "{files:?}");
-        assert_eq!(manifest.contains("contract-types"), expected, "{files:?}");
-    }
 }
 
 #[test]
@@ -612,7 +595,7 @@ fn a_part_that_the_code_chooses_is_a_parameter() {
         &images.rust_reader(),
         &[
             "#[serde(bound = \"T: Deserialize<'de>\")]\nstruct Page_<T> {",
-            "plain! { Page<T> Page_ }",
+            "plain! { Page<T> Page_ \"/items\" items \"/best\" best \"/next\" next }",
         ],
     );
 }
@@ -635,7 +618,7 @@ fn a_rule_around_the_part_needs_the_schema() {
         "b: string, c?: 'integer[]', d: any, e: { enum: [x] } }",
         "b: Size, c?: 'Size[] | null' }",
     ] {
-        assert_parts(&reader(fields), &["plain! { A<T> A_ }"]);
+        assert_parts(&reader(fields), &["plain! { A<T> A_ \"/a\" a"]);
     }
     for fields in [
         "b: { type: 'T[]', maxItems: 2 } }",
@@ -648,6 +631,25 @@ fn a_rule_around_the_part_needs_the_schema() {
         "b?: T }, atMostOne: [a, b]",
         "b: string }, open: true",
     ] {
-        assert_parts(&reader(fields), &["generic! { A<T> A_ }"]);
+        assert_parts(&reader(fields), &["generic! { A<T> A_ \"/a\" a"]);
     }
+}
+
+/// The schema does not know the part that the code chooses. Without a schema, every object checks itself.
+#[test]
+fn the_fields_that_check_themselves_are_named() {
+    let reader = |fields: &str| {
+        let types = format!(
+            "A: {{ of: T, fields: {{ {fields} }} }}\n\
+            Size: {{ fields: {{ width: {{ type: integer, min: 1 }} }} }}\n\
+            Color: {{ enum: [red] }}"
+        );
+        contract("images", &[("types", &types)]).rust_reader()
+    };
+
+    let fields = "'a/b~c': T, type?: 'Size[] | null', color: Color, count: integer";
+    let expected = r#"plain! { A<T> A_ "/a~1b~0c" a_b_c "/type" type_ }"#;
+    assert_parts(&reader(fields), &[expected]);
+    let fields = "a: 'T[]', size: Size, count: { type: integer, min: 0 }";
+    assert_parts(&reader(fields), &[r#"generic! { A<T> A_ "/a" a }"#]);
 }

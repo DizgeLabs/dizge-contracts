@@ -83,7 +83,7 @@ released from your computer. You need an account on crates.io, and `cargo login`
 
 ## The types that all packages share
 
-A package with error codes or operations needs `dizge-contract-types`. This package has no contract. It is
+Every package needs `dizge-contract-types`. This package has no contract. It is
 written by hand in `crates/contract-types`, so it has no tag and no changelog either. Release it from your
 computer, as in steps 1 and 2 of [the first version](#the-first-version):
 
@@ -97,7 +97,7 @@ cargo publish --package dizge-contract-types
 
 1. Raise it in `crates/contract-types/Cargo.toml` and in the `Cargo.toml` of the repository.
 2. Release it.
-3. Raise the version of every contract with error codes or operations, and release their packages.
+3. Raise the version of every contract, and release their packages.
 
 ## When something was wrong
 

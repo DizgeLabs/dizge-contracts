@@ -1,4 +1,6 @@
-//! The constants of every package have the types of this one.
+//! The constants of every package have the types of this one, and the types of every package its trait.
+
+mod checked;
 
 use dizge_contract_types::{ErrorCode, Operation};
 use dizge_contracts_lib::errors as lib;

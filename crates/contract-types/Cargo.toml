@@ -1,6 +1,6 @@
 [package]
 name = "dizge-contract-types"
-version = "0.0.1"
+version = "0.0.2"
 description = "The Rust types that the packages of all dizge contracts share"
 edition.workspace = true
 rust-version.workspace = true

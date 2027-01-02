@@ -4,7 +4,7 @@ This page is for people who change the program that turns contracts into code. W
 it is written is in the [documentation](../README.md).
 
 The program is the crate `crates/generator`. It reads every contract, looks for mistakes, and only then
-writes files. One more crate is written by hand, `crates/contract-types`: the two Rust types that
+writes files. One more crate is written by hand, `crates/contract-types`: the Rust types that
 [all packages share](#decisions).
 
 ## From YAML to code
@@ -62,7 +62,7 @@ Everything about tests is in a folder `tests`. For the generator that is `crates
 | `sample/` | Two made-up contracts, and the packages generated from them. The tests in these packages use them as a service would. One of them spoils good JSON in every place, and compares the answers of the JSON Schema, Rust and TypeScript. |
 | `pages/` | The Rust examples of the pages, which are compiled and run, and the JSON on the pages of the contracts, which is read with their types. |
 
-`crates/contract-types/tests` gives the constants of two packages to one function.
+`crates/contract-types/tests` gives the constants and the values of two packages to one function.
 
 The sample contains every part of the YAML notation. When you add a part, a test asks for it in the
 sample.
@@ -99,12 +99,18 @@ wrong to promise more than was checked.
 **A type is never copied into another contract.** A copy becomes a second type that looks the same and
 does not fit. A contract names what it [takes from another](../use-another-contract.md) instead.
 
-**`ErrorCode` and `Operation` are in a package of their own, `dizge-contract-types`.** When each package had its
+**`ErrorCode`, `Operation` and `Checked` are in a package of their own, `dizge-contract-types`.** When each package had its
 own `ErrorCode`, they looked the same, but for Rust they were different types, and no function could take the
 codes of two contracts. They are not in `lib`, because `lib` gets a new version often. Cargo treats `0.0.1` and
 `0.0.2` as two separate packages, so the types would be different again. That is why this package should almost
 never change. Only a Rust type that would be the same in every package belongs there. JSON that several
 services share belongs in the contract [`lib`](../contracts/lib/README.md).
+
+**Reading checks by itself, and a value of Rust only when it is asked to.** A service would forget to call `check`
+one day, so [reading JSON](#how-a-package-checks-json) never depends on it. The trait `Checked` is for
+[a value that never becomes JSON](../use-in-rust.md#check-a-value-without-json), and for one place that all of them
+go through. A `String` does not have the trait. It would always be fine, also where the contract has a rule for it,
+and nobody would notice.
 
 **The packages belong on crates.io and npm.** From two git tags of this repository, Cargo would make two
 packages even out of the same version.

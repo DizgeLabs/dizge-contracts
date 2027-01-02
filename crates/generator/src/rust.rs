@@ -34,9 +34,6 @@ impl Contract {
     #[must_use]
     pub fn rust_manifest(&self, contracts: &Contracts) -> String {
         let mut dependencies = String::new();
-        if !(self.operations.is_empty() && self.errors.is_empty()) {
-            dependencies.push_str("dizge-contract-types.workspace = true\n");
-        }
         for other in self.uses.keys().filter_map(|name| contracts.get(name)) {
             let (name, version) = (&other.name, &other.version);
             let source = format!(r#"{{ path = "../{name}", version = "{version}" }}"#);
@@ -86,7 +83,8 @@ impl Contract {
         code.extend([
             String::new(),
             "#![allow(clippy::all, clippy::pedantic, rustdoc::all)]".to_owned(),
-            "\nmod read;\n\npub use read::schemas;".to_owned(),
+            "\nmod read;\n\npub use dizge_contract_types::Checked;\npub use read::schemas;"
+                .to_owned(),
         ]);
         for (name, definition) in &self.types {
             code.push(String::new());

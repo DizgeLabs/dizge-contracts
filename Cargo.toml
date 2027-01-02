@@ -18,7 +18,7 @@ repository = "https://github.com/DizgeLabs/dizge-contracts"
 publish = false
 
 [workspace.dependencies]
-dizge-contract-types = { path = "crates/contract-types", version = "0.0.1" }
+dizge-contract-types = { path = "crates/contract-types", version = "0.0.2" }
 
 [workspace.lints.rust]
 missing_debug_implementations = "warn"

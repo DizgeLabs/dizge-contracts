@@ -1,8 +1,15 @@
 # dizge-contract-types
 
-The packages of the [dizge contracts](https://github.com/DizgeLabs/dizge-contracts) have the error codes and the
-operations of a service as constants. This package has the two types of these constants, `ErrorCode` and
-`Operation`. So a function that takes an `ErrorCode` takes one from every package:
+Each of the [dizge contracts](https://github.com/DizgeLabs/dizge-contracts) has a Rust package of its own. This
+package has what is the same in all of them, so that one function can work with every contract:
+
+| Name | What it is |
+|---|---|
+| `ErrorCode` | The type of the error codes, which every package has as constants |
+| `Operation` | The type of the operations, the calls of an HTTP API |
+| `Checked` | The trait of every type with rules. It checks a value without JSON. |
+
+A function that takes an `ErrorCode` takes one from every package:
 
 ```rust
 use dizge_contract_types::ErrorCode;
@@ -19,6 +26,20 @@ fn status_line(error: ErrorCode) -> String {
 assert_eq!(status_line(IMAGE_NOT_FOUND), "404 IMAGE_NOT_FOUND");
 ```
 
-You rarely need to add it yourself: each package with error codes has the type too, such as
-`dizge_contracts_lib::errors::ErrorCode`. Add it when your code works with the constants of any contract, and
-not with those of one.
+A library that passes requests from one service to another can check them, whatever contract they come from:
+
+```rust
+use dizge_contract_types::Checked;
+
+fn ask<T: Checked>(request: T) -> Result<T, String> {
+    request.check()?;
+    Ok(request)
+}
+```
+
+[Check a value without JSON](https://github.com/DizgeLabs/dizge-contracts/blob/main/docs/use-in-rust.md#check-a-value-without-json)
+says what the error looks like.
+
+You rarely need to add this package yourself: each contract has the names too, such as
+`dizge_contracts_lib::errors::ErrorCode` and `dizge_contracts_lib::Checked`. Add it when your code works with any
+contract, and not with a certain one.

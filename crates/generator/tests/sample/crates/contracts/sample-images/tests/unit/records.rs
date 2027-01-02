@@ -3,9 +3,9 @@
 use std::fmt::Debug;
 
 use dizge_contracts_sample_images::{
-    CreateImageRequest, FilterByTag, Folder, ImageDto, ImageError, ImageResizedData, ImageSize,
-    ImageSizeFormat, ImageStatus, ImageVersion, ListImagesQuery, Metadata, OddNames, OddNamesSelf,
-    PreviewRequest, ResizeAttempt, SearchImagesRequest, UpdateImageRequest,
+    Checked, CreateImageRequest, FilterByTag, Folder, ImageDto, ImageError, ImageResizedData,
+    ImageSize, ImageSizeFormat, ImageStatus, ImageVersion, ListImagesQuery, Metadata, OddNames,
+    OddNamesSelf, PreviewRequest, ResizeAttempt, SearchImagesRequest, UpdateImageRequest,
 };
 use dizge_contracts_sample_text_search::{SearchOrder, SearchRequest};
 use serde::Serialize;
@@ -50,10 +50,11 @@ pub fn without(mut record: Value, field: &str) -> Value {
     record
 }
 
-/// Reads the record. Fails when it is not written back as it was.
-pub fn read<T: DeserializeOwned + Serialize>(record: &Value) -> T {
+/// Reads the record. Fails when it is not written back as it was, or when it is checked once more and refused.
+pub fn read<T: DeserializeOwned + Serialize + Checked>(record: &Value) -> T {
     let text = record.to_string();
-    let read = serde_json::from_str(&text).unwrap_or_else(|error| panic!("{text}: {error}"));
+    let read: T = serde_json::from_str(&text).unwrap_or_else(|error| panic!("{text}: {error}"));
+    assert_eq!(read.check(), Ok(()), "{text}");
     let written = serde_json::to_value(&read).expect("the record is written");
     assert_eq!(written, *record);
     read

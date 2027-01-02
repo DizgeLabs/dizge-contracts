@@ -3,8 +3,8 @@
 use std::fmt::Debug;
 
 use dizge_contracts_sample_images::{
-    Folder, ImageDto, ImagePlace, ImageSize, ListImagesQuery, Photo, PreviewRequest, ResizeAttempt,
-    SearchImagesRequest, UpdateImageRequest,
+    Checked, Folder, ImageDto, ImagePlace, ImageSize, ListImagesQuery, Photo, PreviewRequest,
+    ResizeAttempt, SearchImagesRequest, UpdateImageRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::records::{ID, TIME, image, read, refusal_of, size, with};
 
 /// The record is fine with each of the changes.
-fn assert_fine<T: DeserializeOwned + Serialize>(record: &Value, changes: &[Value]) {
+fn assert_fine<T: DeserializeOwned + Serialize + Checked>(record: &Value, changes: &[Value]) {
     for changes in changes {
         read::<T>(&with(record.clone(), changes));
     }

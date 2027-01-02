@@ -9,6 +9,7 @@ use std::{env, fs};
 use dizge_contracts_sample_images::*;
 use jsonschema::{Registry, RegistryBuilder, Validator};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::records::{ID, TIME, image, size, with, without};
@@ -80,8 +81,23 @@ fn spoiled(record: &Value) -> Vec<Value> {
     all
 }
 
+/// Stands for the part that the code chooses.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+struct Anything(Value);
+
+impl Checked for Anything {
+    fn check(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
 /// Adds the name, the record and whether it was accepted to the answers.
-fn assert_agree<T: DeserializeOwned>(name: &str, record: &Value, answers: &mut Vec<Value>) {
+fn assert_agree<T: DeserializeOwned + Checked>(
+    name: &str,
+    record: &Value,
+    answers: &mut Vec<Value>,
+) {
     let validator = validator(name);
     assert!(validator.is_valid(record), "{name}: {record}");
     for record in spoiled(record).iter().chain([record]) {
@@ -91,8 +107,11 @@ fn assert_agree<T: DeserializeOwned>(name: &str, record: &Value, answers: &mut V
             accepted,
             validator.is_valid(record),
             "{name}: {record}\nRust: {:?}",
-            read.err()
+            read.as_ref().err()
         );
+        // What was read is fine, so it is fine without its JSON too.
+        let checked = read.map_or(Ok(()), |read| read.check());
+        assert_eq!(checked, Ok(()), "{name}: {record}");
         answers.push(json!([name, record, accepted]));
     }
 }
@@ -116,7 +135,7 @@ fn rust_and_the_json_schema_agree() {
 
     let answers = assert_agree! {
         CreateImageRequest: json!({ "name": "beach", "media": photo, "metadata": metadata }),
-        Draft<Value>: json!({ "content": image(), "earlier": ["sea"], "preview": size() }),
+        Draft<Anything>: json!({ "content": image(), "earlier": ["sea"], "preview": size() }),
         Drawing: json!({ "type": "sketch" }),
         FilterByTag: json!({ "tag": "sea" }),
         Folder: json!({ "name": "2026", "folders": [folder], "imageIds": null }),
@@ -139,7 +158,7 @@ fn rust_and_the_json_schema_agree() {
         RenameImageRequest: json!({ "name": "beach", "note": "Summer" }),
         ResizeAttempt: json!({ "error": "timeout", "retryAt": TIME }),
         ResizeJob: json!({ "status": "done", "finishedAt": TIME, "error": null }),
-        SearchAnswer<Value>: json!({ "best": image(), "others": ["sea"], "total": 2 }),
+        SearchAnswer<Anything>: json!({ "best": image(), "others": ["sea"], "total": 2 }),
         SearchImagesRequest: json!({
             "search": { "text": "sea", "order": "newest" },
             "without": ["sun"],

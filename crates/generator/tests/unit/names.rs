@@ -105,10 +105,9 @@ fn a_type_does_not_have_a_name_that_the_package_needs() {
         .filter_map(|line| line.strip_prefix("struct "));
     let own = own.filter_map(|line| line.split(|c: char| !c.is_ascii_alphanumeric()).next());
 
-    for name in used
-        .chain(own)
-        .chain(["Box", "Option", "Result", "Self", "String", "Vec"])
-    {
+    for name in used.chain(own).chain([
+        "Box", "Checked", "Option", "Result", "Self", "String", "Vec",
+    ]) {
         let expected = format!("{name}: the Rust package has a `{name}` of its own");
         assert_eq!(problems(&[("types", &format!("{name}: uuid"))]), [expected]);
     }

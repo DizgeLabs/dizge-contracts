@@ -8,7 +8,7 @@ use crate::definition::{Choices, Fields};
 use crate::rust::{constant_name, enum_name, field_name, variant_name};
 
 /// Types that the code of a Rust package uses by these names.
-const TAKEN: &str = "BTreeMap Box Deserialize Deserializer Error LazyLock Object Option Registry \
+const TAKEN: &str = "BTreeMap Box Checked Deserialize Deserializer Error LazyLock Object Option Registry \
     Result Self Serialize String Validator Value Vec Visitor";
 
 /// The fields of a type or of an event.

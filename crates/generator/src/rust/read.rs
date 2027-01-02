@@ -4,9 +4,10 @@ use std::slice;
 
 use serde_json::Value;
 
-use super::{REST, block, crate_of, enum_name, package, variant_name};
+use super::{REST, block, crate_of, enum_name, field_name, package, variant_name};
 use crate::contract::Contract;
 use crate::definition::{Choices, Fields, Tag};
+use crate::type_ref::TypeRef;
 
 /// The part that is the same in every package.
 const START: &str = include_str!("../../templates/rust/read.rs");
@@ -92,10 +93,12 @@ impl Contract {
         code.push(match tag {
             Some(tag) => format!("tagged! {{ {name} {name}_ {:?} }}", tag.field),
             None if parameter.is_empty() => format!("checked! {{ {name} {name}_ }}"),
-            None if self.is_plain(&self.definition(&self.types[name])) => {
-                format!("plain! {{ {name}{parameter} {name}_ }}")
+            None => {
+                let plain = self.is_plain(&self.definition(&self.types[name]));
+                let reader = if plain { "plain" } else { "generic" };
+                let checked = self.checked_fields(name, fields, plain);
+                format!("{reader}! {{ {name}{parameter} {name}_{checked} }}")
             }
-            None => format!("generic! {{ {name}{parameter} {name}_ }}"),
         });
         for (field, definition) in fields {
             if let Some(choices) = &definition.choices {
@@ -103,6 +106,26 @@ impl Contract {
             }
         }
         code
+    }
+
+    /// The fields of a type with a `T` that are checked on their own, each with its place in JSON. The schema
+    /// does not know the `T`. Without a schema, every object in a field checks itself.
+    fn checked_fields(&self, name: &str, fields: &Fields, plain: bool) -> String {
+        let of = self.types.get(name).and_then(|it| it.of.as_ref());
+        let is_checked = |held: &TypeRef| {
+            let object = self.types.get(&held.name);
+            let object = object.is_some_and(|it| it.fields.is_some() || it.one_of.is_some());
+            Some(&held.name) == of || plain && object
+        };
+        let fields = fields.iter().filter(|(_, definition)| {
+            let held = definition.type_ref.as_ref();
+            held.is_some_and(is_checked)
+        });
+        let fields = fields.map(|(field, _)| {
+            let place = format!("/{}", field.name.replace('~', "~0").replace('/', "~1"));
+            format!(" {place:?} {}", field_name(&field.name))
+        });
+        fields.collect()
     }
 
     /// Whether serde refuses all that the schema of a field or an object refuses.
