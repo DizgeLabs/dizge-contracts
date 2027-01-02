@@ -131,6 +131,57 @@ pub struct PageInfo {
     pub total_pages: i64,
 }
 
+/// The rules of a contract that a value can break, as the `code` of a `FieldError`.
+/// The Rust packages of all contracts write these codes when they refuse JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
+pub enum RuleCode {
+    /// The field is not there.
+    #[serde(rename = "MISSING")]
+    Missing,
+    /// The contract has no such field.
+    #[serde(rename = "UNKNOWN_FIELD")]
+    UnknownField,
+    /// It is something else, such as a text where a number belongs.
+    #[serde(rename = "WRONG_TYPE")]
+    WrongType,
+    /// It is not in the list of allowed values.
+    #[serde(rename = "UNKNOWN_VALUE")]
+    UnknownValue,
+    /// The text is empty or has only white space.
+    #[serde(rename = "NOT_BLANK")]
+    NotBlank,
+    /// The text has too few characters.
+    #[serde(rename = "TOO_SHORT")]
+    TooShort,
+    /// The text has too many characters.
+    #[serde(rename = "TOO_LONG")]
+    TooLong,
+    /// The text is written in another way, such as a date without a time zone.
+    #[serde(rename = "WRONG_FORM")]
+    WrongForm,
+    /// The number is below its limit.
+    #[serde(rename = "TOO_SMALL")]
+    TooSmall,
+    /// The number is above its limit.
+    #[serde(rename = "TOO_LARGE")]
+    TooLarge,
+    /// The list has too few entries.
+    #[serde(rename = "TOO_FEW")]
+    TooFew,
+    /// The list has too many entries.
+    #[serde(rename = "TOO_MANY")]
+    TooMany,
+    /// The list has an entry twice.
+    #[serde(rename = "NOT_UNIQUE")]
+    NotUnique,
+    /// It does not go together with another field.
+    #[serde(rename = "DOES_NOT_FIT")]
+    DoesNotFit,
+    /// It breaks a rule that has no code of its own.
+    #[serde(rename = "NOT_VALID")]
+    NotValid,
+}
+
 /// The `context` of an error with the code `VALIDATION_ERROR`.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct ValidationFailure {
@@ -143,6 +194,7 @@ pub struct ValidationFailure {
 pub struct FieldError {
     /// Which value, such as `body.size` or `query.page`. It is `body` when the body cannot be read.
     pub field: String,
+    /// What is wrong, for programs: a `RuleCode`, or a code of the service.
     pub code: Option<Code>,
     /// For people.
     pub message: String,
@@ -152,12 +204,7 @@ pub struct FieldError {
 pub type Code = String;
 
 pub mod errors {
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub struct ErrorCode {
-        pub code: &'static str,
-        /// The HTTP status of the answer.
-        pub status: u16,
-    }
+    pub use dizge_contract_types::ErrorCode;
 
     /// There is no such address.
     pub const NOT_FOUND: ErrorCode = ErrorCode {

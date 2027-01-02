@@ -91,17 +91,17 @@ fn a_report_that_breaks_a_rule_is_refused() {
         (
             "/checks/0/name",
             json!("Redis_Cache"),
-            "/name: \"Redis_Cache\" does not match",
+            "/name: WRONG_FORM: has the wrong form: small letters, digits and hyphens",
         ),
         (
             "/checks/0/durationMs",
             json!(-1),
-            "/durationMs: -1 is less than the minimum of 0",
+            "/durationMs: TOO_SMALL: may not be less than 0",
         ),
         (
             "/totalDurationMs",
             json!(-1),
-            "/totalDurationMs: -1 is less than the minimum of 0",
+            "/totalDurationMs: TOO_SMALL: may not be less than 0",
         ),
         (
             "/checks/0/data",
@@ -115,13 +115,25 @@ fn a_report_that_breaks_a_rule_is_refused() {
             "unknown variant `global`",
         ),
         ("/environment", json!("prod"), "unknown variant `prod`"),
-        ("/service", json!(""), "/service: \"\" does not match"),
-        ("/version", json!(" "), "/version: \" \" does not match"),
-        ("/instanceId", json!(""), "/instanceId: \"\" does not match"),
+        (
+            "/service",
+            json!(""),
+            "/service: NOT_BLANK: may not be blank",
+        ),
+        (
+            "/version",
+            json!(" "),
+            "/version: NOT_BLANK: may not be blank",
+        ),
+        (
+            "/instanceId",
+            json!(""),
+            "/instanceId: NOT_BLANK: may not be blank",
+        ),
         (
             "/timestamp",
             json!("2026-12-31 10:00"),
-            "/timestamp: \"2026-12-31 10:00\" does not match",
+            "/timestamp: WRONG_FORM: is not a timestamp",
         ),
     ] {
         let refusal = read(&example_with(place, value)).expect_err(place);

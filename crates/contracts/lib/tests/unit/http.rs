@@ -1,6 +1,6 @@
 //! What a service answers when it refuses a request.
 
-use dizge_contracts_lib::{ErrorResponse, FieldError, ValidationFailure, errors};
+use dizge_contracts_lib::{ErrorResponse, FieldError, RuleCode, ValidationFailure, errors};
 use serde_json::{Map, Value, json};
 
 fn example() -> Value {
@@ -103,8 +103,8 @@ fn a_validation_failure_fits_into_the_context() {
     let failure = ValidationFailure {
         field_errors: vec![FieldError {
             field: "body.size".to_owned(),
-            code: None,
-            message: "must be at least 1".to_owned(),
+            code: Some(RuleCode::TooSmall.as_str().to_owned()),
+            message: "may not be less than 1".to_owned(),
         }],
     };
     let answer = ErrorResponse {
@@ -117,7 +117,7 @@ fn a_validation_failure_fits_into_the_context() {
     };
 
     let context = json!({ "fieldErrors": [
-        { "field": "body.size", "code": null, "message": "must be at least 1" },
+        { "field": "body.size", "code": "TOO_SMALL", "message": "may not be less than 1" },
     ] });
     assert_eq!(json!(answer)["context"], context);
     assert_eq!(read::<ValidationFailure>(&context), Ok(failure));
