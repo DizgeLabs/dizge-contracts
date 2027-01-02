@@ -1,4 +1,4 @@
 contract: lib
-version: "0.0.2"
+version: "0.0.3"
 languages: [rust]
 doc: The JSON that all services of dizge have in common, such as the report of their health.

@@ -186,6 +186,10 @@ fn main() {
 
 `rest` holds the fields that the contract does not name. A service that writes an error leaves it empty.
 
+A service answers with its own codes and with [those of `lib`](#the-codes). Since version `0.0.3` of this
+package, all of them have [one type](../../use-in-rust.md#operations-errors-and-events). So you can write one
+function that takes an `ErrorCode` and fills the answer.
+
 Whoever reads an error looks at its code first, and then knows what the `context` is:
 
 ```rust
