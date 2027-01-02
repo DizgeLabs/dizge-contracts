@@ -1,8 +1,8 @@
-# Operations, events and errors
+# Operations, events, errors and headers
 
 So far a contract only has types. This page says where they travel: which calls the HTTP API of the
-service has, what it announces, and with which codes it refuses. Each has a file of its own, next to
-`contract.yaml`. All three are optional.
+service has, what it announces, with which codes it refuses, and what is written in the headers of a request
+or an answer. Each has a file of its own, next to `contract.yaml`. All four are optional.
 
 ## Operations
 
@@ -47,7 +47,7 @@ Write the name like `listImages`, starting with a small letter. It becomes a nam
 package checks an `ImageDto`, not the JSON around it, such as where the number of the page is.
 
 For one value and for a page, that JSON is the same in all services. The contract `lib` describes it:
-[What a service answers](contracts/lib/http.md). For `list of` and `cursor of`, the two sides agree on it
+[Requests and answers over HTTP](contracts/lib/http.md). For `list of` and `cursor of`, the two sides agree on it
 themselves until it is described too (*planned*).
 
 ## Events
@@ -100,6 +100,31 @@ caller always needs an answer to "some other error".
 
 The JSON that carries the code is the same for all services, so it is described once:
 [An error](contracts/lib/http.md#an-error).
+
+## Headers
+
+A header is a line that travels with an HTTP request or answer, outside of the JSON: a name and a value, such as
+`x-images-left: 12`. Most headers belong to HTTP itself, such as `content-type`, and need no contract.
+`headers.yaml` lists those that the two sides agree on themselves:
+
+```yaml
+idempotency-key:
+  doc: The same for every try of one request, so that the service carries it out only once.
+  type: uuid
+
+x-images-left:
+  type: integer
+```
+
+| Key | What to write |
+|---|---|
+| `type` | Required: what the value is. A text, a number, or `true` and `false`, also as a type with a name, such as an `enum`. |
+| `doc` | Optional: an explanation. Say who sends the header, and what it means when it is not there. |
+
+- **Write the name in small letters**, with digits and hyphens. HTTP does not care about capital letters, but some
+  libraries do.
+- **The package has only the name.** The `type` is a comment in the generated code. Whoever reads the header checks
+  the value.
 
 ---
 

@@ -16,6 +16,7 @@ contracts/images/
   operations.yaml               the calls of the HTTP API
   events.yaml                   what the service announces
   errors.yaml                   the error codes it answers with
+  headers.yaml                  the HTTP headers that the two sides agree on
 ```
 
 `Dto` stands for *data transfer object*. By habit it ends the name of what a service answers with:
@@ -89,7 +90,7 @@ images 0.0.1
   type ImageName: string
 ```
 
-Operations, events and errors are in the list too, once the contract has some.
+Operations, events, errors and headers are in the list too, once the contract has some.
 
 ```bash
 cargo run -- contracts .

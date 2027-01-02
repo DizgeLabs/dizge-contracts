@@ -8,11 +8,18 @@ import {
   type Photo,
   errors,
   events,
+  headers,
   operations,
   schemas,
 } from "dizge-contracts-sample-images";
 
 import { ID, problemsOf, size } from "./records.ts";
+
+test("a header has its name", () => {
+  const name: "x-images-left" = headers.X_IMAGES_LEFT;
+
+  assert.deepEqual(Object.values(headers), ["idempotency-key", name]);
+});
 
 test("an operation has its method and its path", () => {
   const method: "PATCH" = operations.updateImage.method;

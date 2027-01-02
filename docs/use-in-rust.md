@@ -142,12 +142,12 @@ two steps, and that has three effects:
 - Its whole numbers have to fit in an `i64` or a `u64`.
 - A field that is in the JSON twice is not refused, neither in the `T` nor around it. The last one counts.
 
-## Operations, errors and events
+## Operations, errors, events and headers
 
 The rest of the contract is there as constants, so no path and no code is typed by hand:
 
 ```rust
-use dizge_contracts_images::{ImageResizedData, errors, operations};
+use dizge_contracts_images::{ImageResizedData, errors, headers, operations};
 
 fn main() {
     assert_eq!(operations::GET_IMAGE.method, "GET");
@@ -155,6 +155,8 @@ fn main() {
 
     assert_eq!(errors::IMAGE_NOT_FOUND.code, "IMAGE_NOT_FOUND");
     assert_eq!(errors::IMAGE_NOT_FOUND.status, 404);
+
+    assert_eq!(headers::X_IMAGES_LEFT, "x-images-left");
 
     let image_id = "0190b0c8-7a3e-7cc2-9f0b-3a5d1c2e4f60".to_owned();
     let data = ImageResizedData { image_id, sizes: vec![] };
@@ -164,7 +166,8 @@ fn main() {
 ```
 
 `TYPE` is the name of the event, `subject` what it is about. The package does not send anything, it only
-gives you the names.
+gives you the names. The same is true for a header: its comment says what the value is, and your service
+[checks it](operations-events-and-errors.md#headers).
 
 A service may answer with an error code that is not in this list, so have an answer for one you do not
 know:

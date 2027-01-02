@@ -103,3 +103,8 @@ export const errors = {
     IMAGE_NAME_TAKEN: 409,
     FOLDER_NOT_EMPTY: 409,
 };
+
+export const headers = {
+    IDEMPOTENCY_KEY: "idempotency-key",
+    X_IMAGES_LEFT: "x-images-left",
+};

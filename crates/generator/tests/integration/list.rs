@@ -95,6 +95,7 @@ fn contracts_are_listed_with_all_their_parts() {
                 "images/errors.yaml",
                 "404: [IMAGE_NOT_FOUND, FORMAT_NOT_FOUND]\n",
             ),
+            ("images/headers.yaml", "x-format: { type: Format }\n"),
         ],
     );
 
@@ -113,6 +114,7 @@ images 1.0.0
   operation listImages: GET /images -> page of ImageDto
   event image.resized: ResizedData
   error 404: IMAGE_NOT_FOUND, FORMAT_NOT_FOUND
+  header x-format: Format
 text-search 2.1.0
   type Query: string
   type Sort: string
@@ -144,6 +146,8 @@ fn a_contract_may_be_in_parts() {
                 "images/albums/errors.yaml",
                 "404: [ALBUM_NOT_FOUND]\n409: [ALBUM_NOT_EMPTY]\n",
             ),
+            ("images/albums/headers.yaml", "x-album: { type: Name }\n"),
+            ("images/tags/headers.yaml", "x-tag: { type: uuid }\n"),
             (
                 "images/tags/events.yaml",
                 "images.tag.added: { data: Tagged, subject: null, fields: {} }\n",
@@ -162,6 +166,8 @@ images 1.0.0
   event images.tag.added: Tagged
   error 404: ALBUM_NOT_FOUND, IMAGE_NOT_FOUND
   error 409: ALBUM_NOT_EMPTY
+  header x-album: Name
+  header x-tag: uuid
 "
     );
 }
@@ -198,6 +204,11 @@ fn a_name_in_two_parts_is_refused() {
             "errors.yaml",
             "404: [NOT_FOUND]\n",
             "an error code `NOT_FOUND`",
+        ),
+        (
+            "headers.yaml",
+            "x-tag: { type: uuid }\n",
+            "a header `x-tag`",
         ),
     ] {
         let (first, second) = (format!("images/a/{file}"), format!("images/b/{file}"));
@@ -277,6 +288,7 @@ fn a_mistake_is_shown_with_its_file() {
         "operations.yaml",
         "events.yaml",
         "errors.yaml",
+        "headers.yaml",
         "types/A.yaml",
     ] {
         let file = format!("images/{file}");

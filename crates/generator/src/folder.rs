@@ -75,6 +75,7 @@ fn read_into(contract: &mut Contract, path: PathBuf) -> Result<(), InvalidFolder
         Some("operations.yaml") => add(&mut contract.operations, "an operation", &path),
         Some("events.yaml") => add(&mut contract.events, "an event", &path),
         Some("errors.yaml") => add_errors(&mut contract.errors, &path),
+        Some("headers.yaml") => add(&mut contract.headers, "a header", &path),
         Some("types") => add_types(contract, &path),
         _ => Err(InvalidFolder::UnknownFile(path)),
     }

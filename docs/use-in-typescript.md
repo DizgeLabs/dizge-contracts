@@ -117,15 +117,16 @@ console.log(nothing.total);
 
 When you write such a value, as in the last lines, you name the type and TypeScript checks all of it.
 
-## Operations, errors and events
+## Operations, errors, events and headers
 
 The rest of the contract is there as constants, so no path and no code is typed by hand:
 
 ```ts
-import { errors, events, operations } from "dizge-contracts-images";
+import { errors, events, headers, operations } from "dizge-contracts-images";
 
 console.log(operations.getImage.method, operations.getImage.path);
 console.log(errors.IMAGE_NOT_FOUND);
+console.log(headers.X_IMAGES_LEFT);
 
 const data = events["images.image.resized"]({
   imageId: "0190b0c8-7a3e-7cc2-9f0b-3a5d1c2e4f60",
@@ -137,11 +138,13 @@ console.log(data.imageId);
 ```text
 GET /images/{imageId}
 404
+x-images-left
 0190b0c8-7a3e-7cc2-9f0b-3a5d1c2e4f60
 ```
 
 `errors` has the HTTP status of each code. `events` has a function for each event, by its name, that
-reads and checks the data of the event.
+reads and checks the data of the event. `headers` has only the name of each header. Its comment says what the value
+is, and your code [checks it](operations-events-and-errors.md#headers).
 
 A service may answer with an error code that is not in this list, so have an answer for one you do not
 know:

@@ -176,6 +176,23 @@ impl Check<'_> {
         }
     }
 
+    /// HTTP does not care about capital letters. The crate `http` of Rust does, when a name is a constant.
+    fn headers(&mut self) {
+        for (name, header) in &self.contract.headers {
+            let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
+            let word = |word: &str| !word.is_empty() && word.chars().all(allowed);
+            let small = name.starts_with(|c: char| c.is_ascii_lowercase());
+            if !small || !name.split('-').all(word) {
+                self.report(name, "write the name like `x-user-id`");
+            }
+            self.reference(name, &header.type_ref.name);
+            if !self.is_plain(&header.type_ref) {
+                let problem = "a header holds a text, a number, or `true` and `false`";
+                self.report(name, problem);
+            }
+        }
+    }
+
     fn definition(&mut self, place: &str, definition: &Definition) {
         if let Some(type_ref) = &definition.type_ref {
             self.reference(place, &type_ref.name);
@@ -230,6 +247,16 @@ impl Check<'_> {
         !type_ref.nullable && base.is_none_or(|base| base.lists == 0 && text.contains(&base.name))
     }
 
+    /// Whether a value is text in the end, without a list or an object around it.
+    fn is_plain(&self, type_ref: &TypeRef) -> bool {
+        let base = base_of(self.contracts, self.contract, type_ref);
+        let plain = base.is_none_or(|base| match base.definition {
+            Some(definition) => definition.choices.is_some(),
+            None => base.lists == 0 && !["object", "any"].contains(&base.name),
+        });
+        plain && !type_ref.nullable
+    }
+
     fn is_type(&self, name: &str) -> bool {
         let mut used = self.contract.uses.values().flatten();
         BUILT_IN.contains(&name)
@@ -257,6 +284,7 @@ pub fn problems_of(contracts: &Contracts) -> Vec<String> {
         check.operations();
         check.events();
         check.errors();
+        check.headers();
         check.names();
         // A type that is written wrong can look endless too.
         if check.problems.is_empty() {

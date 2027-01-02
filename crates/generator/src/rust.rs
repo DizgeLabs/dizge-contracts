@@ -115,6 +115,7 @@ impl Contract {
         }
         code.extend(self.rust_operations());
         code.extend(self.rust_errors());
+        code.extend(self.rust_headers());
         code.push(String::new());
         code.join("\n")
     }

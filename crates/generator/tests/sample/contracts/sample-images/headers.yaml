@@ -1,0 +1,6 @@
+idempotency-key:
+  doc: The same for every try of one request, so that the service carries it out only once.
+  type: uuid
+
+x-images-left:
+  type: integer

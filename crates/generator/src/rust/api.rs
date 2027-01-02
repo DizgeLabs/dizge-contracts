@@ -1,4 +1,4 @@
-//! The parts of `lib.rs` that come from `operations.yaml`, `events.yaml` and `errors.yaml`.
+//! The parts of `lib.rs` that come from the files next to `types`, such as `operations.yaml`.
 
 use super::{block, constant, constant_name, docs, field_name};
 use crate::contract::{Contract, Event};
@@ -17,7 +17,7 @@ impl Contract {
             constants.extend(docs(Some(&operation.summary())));
             constants.extend(constant(&start, &fields));
         }
-        module("operations", "Operation", constants)
+        module("operations", Some("Operation"), constants)
     }
 
     pub(super) fn rust_errors(&self) -> Vec<String> {
@@ -31,7 +31,18 @@ impl Contract {
                 constants.extend(constant(&start, &fields));
             }
         }
-        module("errors", "ErrorCode", constants)
+        module("errors", Some("ErrorCode"), constants)
+    }
+
+    pub(super) fn rust_headers(&self) -> Vec<String> {
+        let mut constants = Vec::new();
+        for (name, header) in &self.headers {
+            constants.push(String::new());
+            constants.extend(docs(Some(&header.summary())));
+            let constant = constant_name(name);
+            constants.push(format!("pub const {constant}: &str = {name:?};"));
+        }
+        module("headers", None, constants)
     }
 }
 
@@ -56,14 +67,19 @@ pub(super) fn event(name: &str, event: &Event) -> Vec<String> {
     code
 }
 
-/// A module that starts with the type of its constants. All packages take it from one crate, so that
-/// it is the same type in each. Without constants there is no module.
-fn module(name: &str, type_of_all: &str, constants: Vec<String>) -> Vec<String> {
+/// A module that starts with the type of its constants, unless Rust has it. All packages take the type
+/// from one crate, so that it is the same in each. Without constants there is no module.
+fn module(name: &str, type_of_all: Option<&str>, constants: Vec<String>) -> Vec<String> {
     if constants.is_empty() {
         return Vec::new();
     }
-    let mut lines = vec![format!("pub use dizge_contract_types::{type_of_all};")];
-    lines.extend(constants);
+    let own = type_of_all.map(|own| format!("pub use dizge_contract_types::{own};"));
+    // Each constant starts with an empty line.
+    let skipped = usize::from(own.is_none());
+    let lines: Vec<_> = own
+        .into_iter()
+        .chain(constants.into_iter().skip(skipped))
+        .collect();
     let mut code = vec![String::new()];
     code.extend(block(&format!("pub mod {name}"), &lines));
     code

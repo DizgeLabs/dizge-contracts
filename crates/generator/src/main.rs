@@ -128,6 +128,9 @@ fn write_summary(output: &mut impl Write, contract: &Contract) -> io::Result<()>
     for (status, codes) in &contract.errors {
         writeln!(output, "  error {status}: {}", names_of(codes))?;
     }
+    for (name, header) in &contract.headers {
+        writeln!(output, "  header {name}: {}", header.type_ref)?;
+    }
     Ok(())
 }
 

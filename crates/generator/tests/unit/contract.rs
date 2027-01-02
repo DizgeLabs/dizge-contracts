@@ -1,6 +1,6 @@
-//! What `contract.yaml`, `events.yaml` and `errors.yaml` say.
+//! What `contract.yaml`, `events.yaml`, `errors.yaml` and `headers.yaml` say.
 
-use dizge_contracts_generator::{Choices, Contract, Errors, Events, Language, from_yaml};
+use dizge_contracts_generator::{Choices, Contract, Errors, Events, Headers, Language, from_yaml};
 
 #[test]
 fn a_contract_has_a_name_a_version_and_the_types_it_uses() {
@@ -63,7 +63,15 @@ fn a_version_has_three_numbers() {
 
 #[test]
 fn what_belongs_to_another_file_is_refused_in_contract_yaml() {
-    for key in ["types", "operations", "events", "errors", "uses", "name"] {
+    for key in [
+        "types",
+        "operations",
+        "events",
+        "errors",
+        "headers",
+        "uses",
+        "name",
+    ] {
         let yaml = format!("contract: images\nversion: 1.0.0\nlanguages: [rust]\n{key}: {{}}\n");
         let refusal = from_yaml::<Contract>("contract.yaml", &yaml)
             .expect_err("the file is not valid")
@@ -135,6 +143,26 @@ fn error_codes_are_under_their_status() {
         Some("No such image.")
     );
     assert_eq!(internal["INTERNAL_ERROR"], None);
+}
+
+#[test]
+fn a_header_says_what_it_holds() {
+    let yaml = "x-user-id: { type: uuid, doc: Who is asking. }\nx-size: { type: integer }\n";
+    let headers: Headers = from_yaml("headers.yaml", yaml).expect("the file is valid");
+
+    assert_eq!(headers["x-user-id"].type_ref.to_string(), "uuid");
+    assert_eq!(headers["x-user-id"].doc.as_deref(), Some("Who is asking."));
+    assert_eq!(headers["x-size"].doc, None);
+
+    for (yaml, expected) in [
+        ("x-size: { doc: No type. }", "missing field `type`"),
+        ("x-size: { type: integer, min: 1 }", "unknown field `min`"),
+    ] {
+        let refusal = from_yaml::<Headers>("headers.yaml", yaml)
+            .expect_err("the file is not valid")
+            .to_string();
+        assert!(refusal.contains(expected), "{refusal}");
+    }
 }
 
 #[test]

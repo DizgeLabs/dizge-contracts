@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use crate::definition::{Choices, Definition, Definitions, Fields};
 use crate::operation::Operations;
+use crate::type_ref::TypeRef;
 
 /// Every contract, by its name.
 pub type Contracts = IndexMap<String, Contract>;
@@ -41,6 +42,8 @@ pub struct Contract {
     pub events: Events,
     #[serde(skip)]
     pub errors: Errors,
+    #[serde(skip)]
+    pub headers: Headers,
 }
 
 fn yes() -> bool {
@@ -122,3 +125,26 @@ pub struct Event {
 
 /// The error codes of one contract, by HTTP status.
 pub type Errors = IndexMap<u16, Choices>;
+
+/// The HTTP headers of one contract, by their name.
+pub type Headers = IndexMap<String, Header>;
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Header {
+    /// Only a comment in the code. A package has the name of a header, and does not read its value.
+    #[serde(rename = "type")]
+    pub type_ref: TypeRef,
+    pub doc: Option<String>,
+}
+
+impl Header {
+    /// The `doc`, then what the header holds.
+    pub(crate) fn summary(&self) -> String {
+        let held = format!("`type: {}`", self.type_ref);
+        match &self.doc {
+            Some(doc) => format!("{}\n\n{held}", doc.trim_end()),
+            None => held,
+        }
+    }
+}

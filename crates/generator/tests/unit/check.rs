@@ -14,6 +14,7 @@ pub fn contract(name: &str, files: &[(&str, &str)]) -> Contract {
             "operations" => from_yaml(file, yaml).map(|read| contract.operations = read),
             "events" => from_yaml(file, yaml).map(|events| contract.events = events),
             "errors" => from_yaml(file, yaml).map(|errors| contract.errors = errors),
+            "headers" => from_yaml(file, yaml).map(|read| contract.headers = read),
             _ => panic!("a contract has no file {file}"),
         };
         read.expect("the file is valid");
@@ -62,6 +63,7 @@ fn a_contract_without_mistakes_has_no_problems() {
                 "image.resized: { data: ResizedData, subject: id, fields: { id: uuid, tag?: Tag } }",
             ),
             ("errors", "404: [IMAGE_NOT_FOUND]\n409: [IMAGE_LOCKED]"),
+            ("headers", "x-image-tag: { type: Tag }"),
         ],
     );
     let query = contract("text-search", &[("types", "SearchRequest: { fields: {} }")]);
@@ -346,6 +348,59 @@ fn an_error_code_has_one_status() {
         problems(&[("errors", errors)]),
         ["410: `IMAGE_NOT_FOUND` is under another status too"]
     );
+}
+
+#[test]
+fn the_name_of_a_header_is_in_small_letters() {
+    let refused = [
+        "X-User-Id",
+        "x_user_id",
+        "2-x",
+        "-x",
+        "x-",
+        "x--y",
+        "x y",
+        "ü",
+    ];
+    for name in refused {
+        let headers = format!("'{name}': {{ type: uuid }}");
+        let expected = format!("{name}: write the name like `x-user-id`");
+        assert_eq!(problems(&[("headers", &headers)]), [expected]);
+    }
+    for name in ["x-user-id", "etag", "x-2", "x-b3-trace"] {
+        let headers = format!("{name}: {{ type: uuid }}");
+        assert_eq!(problems(&[("headers", &headers)]), NONE, "{name}");
+    }
+}
+
+#[test]
+fn a_header_holds_one_plain_value() {
+    let types = "Size: { type: integer, min: 1 }\nFormat: { enum: [png] }\nTags: 'string[]'\n\
+                 Image: { fields: {} }\nMeta: { schema: {} }\nFile: { oneOf: [Photo, Video] }\n\
+                 Photo: { tag: { type: photo }, fields: {} }\n\
+                 Video: { tag: { type: video }, fields: {} }";
+    let read = |held: &str| {
+        let headers = format!("x-image: {{ type: {held} }}");
+        problems(&[("types", types), ("headers", &headers)])
+    };
+
+    let fine = [
+        "string",
+        "uuid",
+        "timestamp",
+        "integer",
+        "number",
+        "boolean",
+    ];
+    for held in fine.into_iter().chain(["Size", "Format"]) {
+        assert_eq!(read(held), NONE, "{held}");
+    }
+    let refused = ["object", "any", "'string[]'", "uuid | null", "Tags"];
+    for held in refused.into_iter().chain(["Image", "Meta", "File"]) {
+        let expected = "x-image: a header holds a text, a number, or `true` and `false`";
+        assert_eq!(read(held), [expected], "{held}");
+    }
+    assert_eq!(read("Colour"), ["x-image: there is no type `Colour`"]);
 }
 
 #[test]

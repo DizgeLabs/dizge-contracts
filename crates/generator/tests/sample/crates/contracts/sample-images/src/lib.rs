@@ -447,3 +447,13 @@ pub mod errors {
         status: 409,
     };
 }
+
+pub mod headers {
+    /// The same for every try of one request, so that the service carries it out only once.
+    ///
+    /// `type: uuid`
+    pub const IDEMPOTENCY_KEY: &str = "idempotency-key";
+
+    /// `type: integer`
+    pub const X_IMAGES_LEFT: &str = "x-images-left";
+}

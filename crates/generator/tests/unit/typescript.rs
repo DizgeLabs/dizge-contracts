@@ -3,7 +3,7 @@
 use dizge_contracts_generator::Contract;
 
 use crate::check::contract;
-use crate::rust::{ERRORS, FILES, OPERATIONS, assert_parts};
+use crate::rust::{ERRORS, FILES, HEADERS, OPERATIONS, assert_parts};
 
 fn images() -> Contract {
     let types = r#"
@@ -227,6 +227,38 @@ export const errors = {
     IMAGE_LOCKED: 409,
 };
 "#
+    );
+}
+
+#[test]
+fn headers_become_an_object() {
+    let images = contract("images", &[("headers", HEADERS)]);
+    let types = r#"
+/** The name of each HTTP header. */
+export const headers: {
+    /** Who is asking.
+     *
+     * `type: uuid` */
+    X_USER_ID: "x-user-id",
+    /** `type: integer` */
+    X_IMAGES_LEFT: "x-images-left",
+};
+"#;
+    let code = r#"
+export const headers = {
+    X_USER_ID: "x-user-id",
+    X_IMAGES_LEFT: "x-images-left",
+};
+"#;
+
+    let written = images.typescript_types();
+    assert!(written.contains(types), "{written}");
+    let written = images.typescript_reader();
+    assert!(written.contains(code), "{written}");
+    assert!(
+        !contract("images", &[])
+            .typescript_types()
+            .contains("headers")
     );
 }
 

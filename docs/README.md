@@ -11,8 +11,8 @@ Read these in order. Each builds on the one before, and all use the same example
 2. [Describe an object](describe-an-object.md): fields, limits, lists and allowed values
 3. [One of several types](one-of-several-types.md): JSON that is this or that
 4. [Rules between fields](rules-between-fields.md): what one field says about the others
-5. [Operations, events and errors](operations-events-and-errors.md): what travels over HTTP and what is
-   announced
+5. [Operations, events, errors and headers](operations-events-and-errors.md): what travels over HTTP and what
+   is announced
 6. [Change a contract](change-a-contract.md): the version, and which service goes first
 
 Two more, for when you need them:
@@ -62,6 +62,8 @@ Each contract also has pages of its own. They say what it is for and show its JS
 | `http`, `query`, `body`, `returns` | One call of the HTTP API | [Operations](operations-events-and-errors.md#operations) |
 | `list of`, `page of`, `cursor of` | The answer holds several | [What an answer holds](operations-events-and-errors.md#what-an-answer-holds) |
 | `data`, `subject` | What an event carries; what it is about | [Events](operations-events-and-errors.md#events) |
+| `404:` in `errors.yaml` | The error codes with this HTTP status | [Errors](operations-events-and-errors.md#errors) |
+| `x-images-left:` in `headers.yaml` | An HTTP header | [Headers](operations-events-and-errors.md#headers) |
 | `version`, `languages`, `publish` | The version of the contract; who gets a package; whether it may be released | [contract.yaml](write-a-contract.md#contractyaml) |
 | `use` | Types that come from another contract | [Use the types of another contract](use-another-contract.md) |
 

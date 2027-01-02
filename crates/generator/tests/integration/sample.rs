@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use dizge_contracts_generator::{
-    Choices, Contract, Definition, Envelope, Event, FieldName, Fields, Held, Language, Method,
-    Operation, TypeRef, Values, read_contracts,
+    Choices, Contract, Definition, Envelope, Event, FieldName, Fields, Header, Held, Language,
+    Method, Operation, TypeRef, Values, read_contracts,
 };
 
 pub const SAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/sample");
@@ -35,6 +35,7 @@ impl Parts {
             operations,
             events,
             errors,
+            headers,
         } = contract;
         self.add(&[
             ("doc of a contract", doc.is_some()),
@@ -56,6 +57,12 @@ impl Parts {
             self.add(&[
                 ("error code", codes.values().any(Option::is_none)),
                 ("doc of an error code", codes.values().any(Option::is_some)),
+            ]);
+        }
+        for Header { type_ref: _, doc } in headers.values() {
+            self.add(&[
+                ("header", doc.is_none()),
+                ("doc of a header", doc.is_some()),
             ]);
         }
     }

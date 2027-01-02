@@ -1,7 +1,7 @@
 //! What the package knows about the HTTP API, the events and the error codes.
 
 use dizge_contracts_sample_images::{
-    ImageResizedData, OddNames, Photo, errors, operations, schemas,
+    ImageResizedData, OddNames, Photo, errors, headers, operations, schemas,
 };
 use serde_json::{Value, json};
 
@@ -53,6 +53,13 @@ fn an_error_code_has_the_status_of_its_answer() {
             ("FOLDER_NOT_EMPTY", 409),
         ]
     );
+}
+
+#[test]
+fn a_header_has_its_name() {
+    const NAMES: [&str; 2] = [headers::IDEMPOTENCY_KEY, headers::X_IMAGES_LEFT];
+
+    assert_eq!(NAMES, ["idempotency-key", "x-images-left"]);
 }
 
 /// What a service does with the `type` and the `data` of an event.

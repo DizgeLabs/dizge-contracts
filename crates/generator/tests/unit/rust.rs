@@ -17,6 +17,10 @@ pub const ERRORS: &str = "
 404: { IMAGE_NOT_FOUND: No such image. }
 409: [IMAGE_LOCKED]
 ";
+pub const HEADERS: &str = "
+x-user-id: { type: uuid, doc: Who is asking. }
+x-images-left: { type: integer }
+";
 
 fn rust_types(files: &[(&str, &str)]) -> String {
     contract("big-images", files).rust_types()
@@ -155,6 +159,28 @@ pub mod errors {
 }
 
 #[test]
+fn headers_become_constants() {
+    let code = rust_types(&[("headers", HEADERS)]);
+    let (_, module) = code.split_once("schemas;\n").expect("the module is last");
+
+    assert_eq!(
+        module,
+        r#"
+pub mod headers {
+    /// Who is asking.
+    ///
+    /// `type: uuid`
+    pub const X_USER_ID: &str = "x-user-id";
+
+    /// `type: integer`
+    pub const X_IMAGES_LEFT: &str = "x-images-left";
+}
+"#
+    );
+    assert!(!rust_types(&[]).contains("headers"));
+}
+
+#[test]
 fn an_event_may_have_the_data_of_a_type() {
     let types = "Image: { fields: { id: uuid } }";
     let code = |subject| {
@@ -225,6 +251,7 @@ fn only_a_package_with_constants_needs_their_types() {
         (&[errors], true),
         (&[operations], true),
         (&[errors, operations], true),
+        (&[("headers", HEADERS)], false),
     ] {
         let manifest = contract("images", files).rust_manifest(&Contracts::new());
         assert_eq!(manifest.contains(needed), expected, "{files:?}");

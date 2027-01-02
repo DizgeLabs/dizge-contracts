@@ -305,5 +305,15 @@ export const errors: {
     FOLDER_NOT_EMPTY: 409,
 };
 
+/** The name of each HTTP header. */
+export const headers: {
+    /** The same for every try of one request, so that the service carries it out only once.
+     *
+     * `type: uuid` */
+    IDEMPOTENCY_KEY: "idempotency-key",
+    /** `type: integer` */
+    X_IMAGES_LEFT: "x-images-left",
+};
+
 /** The JSON Schema of this contract and of each one it uses, by file name. */
 export const schemas: { [file: string]: object };

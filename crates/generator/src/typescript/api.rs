@@ -1,13 +1,13 @@
-//! The objects that come from `operations.yaml`, `events.yaml` and `errors.yaml`.
+//! The objects that come from the files next to `types`, such as `operations.yaml`.
 
 use super::{docs, key};
 use crate::contract::Contract;
 use crate::definition::Choices;
 use crate::operation::Http;
-use crate::rust::constant;
+use crate::rust::{constant, constant_name};
 
 /// A name in an object, with its `doc` and what it holds.
-type Entry<'a> = (&'a str, Option<String>, String);
+type Entry = (String, Option<String>, String);
 
 impl Contract {
     /// `index.d.ts` needs the types of what `index.js` holds.
@@ -16,7 +16,7 @@ impl Contract {
         for (name, operation) in &self.operations {
             let Http { method, path } = &operation.http;
             let held = format!("{{ method: \"{method}\", path: {path:?} }}");
-            operations.push((name.as_str(), Some(operation.summary()), held));
+            operations.push((name.clone(), Some(operation.summary()), held));
         }
         let mut events = Vec::new();
         for (name, event) in &self.events {
@@ -26,14 +26,19 @@ impl Contract {
             } else {
                 format!("read{data}")
             };
-            events.push((name.as_str(), event.doc.clone(), held));
+            events.push((name.clone(), event.doc.clone(), held));
         }
         let mut errors = Vec::new();
         for (status, Choices(codes)) in &self.errors {
             for (code, doc) in codes {
-                errors.push((code.as_str(), doc.clone(), status.to_string()));
+                errors.push((code.clone(), doc.clone(), status.to_string()));
             }
         }
+        let headers = self.headers.iter().map(|(name, header)| {
+            let held = format!("{name:?}");
+            (constant_name(name), Some(header.summary()), held)
+        });
+        let headers: Vec<_> = headers.collect();
 
         let start = "The HTTP API. A `path` starts at the base URL of the service.";
         let mut code = object("operations", start, &operations, types);
@@ -41,6 +46,8 @@ impl Contract {
         code.extend(object("events", read, &events, types));
         let status = "The HTTP status of each error code.";
         code.extend(object("errors", status, &errors, types));
+        let names = "The name of each HTTP header.";
+        code.extend(object("headers", names, &headers, types));
         code
     }
 }
